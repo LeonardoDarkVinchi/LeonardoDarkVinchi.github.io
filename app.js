@@ -132,6 +132,9 @@ function launchGame(descriptor) {
 }
 
 function exitToPreviousMenu() {
+    if (activeGameInstance && typeof activeGameInstance.destroy === 'function') {
+        activeGameInstance.destroy();
+    }
     activeGameInstance = null;
     if (selectedGame && selectedGame.settingsFields) {
         state = 'submenu';
@@ -283,6 +286,10 @@ canvas.addEventListener('contextmenu', function (e) {
 window.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') {
         if (state === 'game') {
+            if (activeGameInstance && typeof activeGameInstance.handleEscape === 'function') {
+                if (activeGameInstance.handleEscape())
+                    return;
+            }
             exitToPreviousMenu();
         } else if (state === 'settings') {
             state = 'submenu';
@@ -292,7 +299,6 @@ window.addEventListener('keydown', function (e) {
         }
         return;
     }
-
     if (state === 'game' && activeGameInstance && activeGameInstance.handleKeyDown) {
         activeGameInstance.handleKeyDown(e.key);
     }

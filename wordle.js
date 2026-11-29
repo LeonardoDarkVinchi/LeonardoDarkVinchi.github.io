@@ -68,7 +68,7 @@ class WordleGame {
     this.gridHeight = this.maxAttempts * this.cellSize + (this.maxAttempts - 1) * this.cellGap;
 
     this.gridOffsetX = Math.floor((this.canvas.width - this.gridWidth) / 2);
-    this.gridOffsetY = 85;
+    this.gridOffsetY = 95;
 
     // Размеры экранной клавиатуры снизу
     this.keyHeight = Math.max(36, Math.min(46, Math.floor((this.canvas.height - this.gridOffsetY - this.gridHeight - 50) / 3)));
@@ -251,20 +251,25 @@ class WordleGame {
 
     const ctx = this.ctx;
 
-    // Верхняя панель статуса
+	// Верхняя панель статуса в две строки по центру (без наложения)
+    const centerX = this.gridOffsetX + this.gridWidth / 2;
+
     ctx.fillStyle = theme.text;
-    ctx.font = 'bold 16px sans-serif';
-    ctx.textAlign = 'left';
+    ctx.font = 'bold 17px sans-serif';
+    ctx.textAlign = 'center';
     ctx.fillText(
       '🔤 Wordle   🏆 Побед: ' + this.wins + '   🔥 Серия: ' + this.streak,
-      this.gridOffsetX,
-      this.gridOffsetY - 18
+      centerX,
+      this.gridOffsetY - 34
     );
 
-    ctx.textAlign = 'right';
     ctx.fillStyle = theme.subtext;
     ctx.font = '13px sans-serif';
-    ctx.fillText('Клавиатура или клик | Esc — меню', this.gridOffsetX + this.gridWidth, this.gridOffsetY - 18);
+    ctx.fillText(
+      'Клавиатура или клик | Esc — меню',
+      centerX,
+      this.gridOffsetY - 12
+    );
 
     // Сетка попыток
     for (let r = 0; r < this.maxAttempts; r++) {
