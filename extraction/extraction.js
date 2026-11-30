@@ -141,14 +141,17 @@ class ExtractionRPG {
 
         this.enemies = [];
         this.projectiles = [];
+		this.enemyProjectiles = [];
         this.lootDrops = [];
         this.floatingTexts = [];
 
-        this.portal = null;
-        this.portalTimer = 25000;
-        this.extractProgress = 0;
-        this.raidTime = 0;
-        this.kills = 0;
+            this.portal = null;
+    this.killsForBoss = 8;
+    this.bossSpawned = false;
+    this.extractProgress = 0;
+    this.raidTime = 0;
+    this.kills = 0;
+
 
         for (let i = 0; i < 8; i++) {
             window.ExtractionRaid.spawnEnemyAroundPlayer(this);
