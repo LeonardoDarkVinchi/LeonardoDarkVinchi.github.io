@@ -350,17 +350,18 @@ window.ExtractionData = {
             });
         }
 
-		const effectsMap = {};
-    for (let i = 0; i < modules.length; i++) {
-      const ef = modules[i].effect;
-      if (!ef) continue;
-      if (!effectsMap[ef.key]) {
-        effectsMap[ef.key] = Object.assign({}, ef);
-      } else {
-        effectsMap[ef.key].chance = Math.min(0.95, Number((effectsMap[ef.key].chance + ef.chance).toFixed(2)));
-      }
-    }
-    const weaponEffects = Object.values(effectsMap);
+        const effectsMap = {};
+        for (let i = 0; i < modules.length; i++) {
+            const ef = modules[i].effect;
+            if (!ef)
+                continue;
+            if (!effectsMap[ef.key]) {
+                effectsMap[ef.key] = Object.assign({}, ef);
+            } else {
+                effectsMap[ef.key].chance = Math.min(0.95, Number((effectsMap[ef.key].chance + ef.chance).toFixed(2)));
+            }
+        }
+        const weaponEffects = Object.values(effectsMap);
 
         const avgRank = Math.round(rankSum / arch.slots.length);
         const overallKey = avgRank >= 4 ? 'legendary' : (avgRank === 3 ? 'epic' : (avgRank === 2 ? 'rare' : 'common'));
@@ -389,7 +390,7 @@ window.ExtractionData = {
             arc: arch.arc || 0,
             projSpeed: arch.projSpeed || 14,
             modules: modules,
-			effects: weaponEffects,
+            effects: weaponEffects,
             price: Math.max(20, Math.round(totalDmg * 2.8 + finalCrit * 120))
         };
     },

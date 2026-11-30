@@ -80,6 +80,28 @@ const soundBtn = {
     isHovered: false
 };
 
+const volumePopupRect = {
+    x: 0,
+    y: 0,
+    width: 48,
+    height: 148
+};
+const volumeTrackRect = {
+    x: 0,
+    y: 0,
+    width: 8,
+    height: 102
+};
+let isVolumePopupOpen = false;
+let isDraggingVolume = false;
+
+function updateVolumeFromMouseY(my) {
+    if (typeof Sound === 'undefined' || typeof Sound.setVolume !== 'function')
+        return;
+    const ratio = 1 - (my - volumeTrackRect.y) / volumeTrackRect.height;
+    Sound.setVolume(ratio);
+}
+
 function resizeCanvas() {
     canvas.width = window.innerWidth;
     canvas.height = window.innerHeight;
@@ -169,6 +191,12 @@ canvas.addEventListener('mousedown', function (e) {
         return;
     const pos = getMousePos(e);
 
+    if (isVolumePopupOpen && isInsideRect(pos.x, pos.y, volumePopupRect)) {
+        isDraggingVolume = true;
+        updateVolumeFromMouseY(pos.y);
+        return;
+    }
+
     if (state === 'records' && scrollbarThumbRect && isInsideRect(pos.x, pos.y, scrollbarThumbRect)) {
         isDraggingScrollbar = true;
         scrollbarDragStartY = pos.y;
@@ -184,6 +212,12 @@ canvas.addEventListener('mousedown', function (e) {
 window.addEventListener('mouseup', function (e) {
     if (e.button !== 0)
         return;
+    if (isDraggingVolume) {
+        isDraggingVolume = false;
+        if (typeof Sound !== 'undefined')
+            Sound.play('click');
+        return;
+    }
     isDraggingScrollbar = false;
 
     if (state === 'game' && activeGameInstance && activeGameInstance.handleMouseUp) {
@@ -193,6 +227,11 @@ window.addEventListener('mouseup', function (e) {
 
 canvas.addEventListener('mousemove', function (e) {
     const pos = getMousePos(e);
+
+    if (isDraggingVolume) {
+        updateVolumeFromMouseY(pos.y);
+        return;
+    }
 
     if (isDraggingScrollbar && state === 'records' && recordsMaxScroll > 0) {
         const listAreaH = Math.max(200, canvas.height - 235);
@@ -208,15 +247,20 @@ canvas.addEventListener('mousemove', function (e) {
     soundBtn.isHovered = isInsideRect(pos.x, pos.y, soundBtn);
     recordsNavBtn.isHovered = (state === 'menu') && isInsideRect(pos.x, pos.y, recordsNavBtn);
 
+    const hoverPopup = isVolumePopupOpen && (
+            pos.x >= volumePopupRect.x - 6 && pos.x <= volumePopupRect.x + volumePopupRect.width + 6 &&
+            pos.y >= soundBtn.y && pos.y <= volumePopupRect.y + volumePopupRect.height + 6);
+    isVolumePopupOpen = soundBtn.isHovered || hoverPopup;
+
     if (state === 'game' && activeGameInstance) {
         if (activeGameInstance.handleMouseMove) {
             activeGameInstance.handleMouseMove(pos.x, pos.y);
         }
-        canvas.style.cursor = (themeBtn.isHovered || soundBtn.isHovered) ? 'pointer' : 'default';
+        canvas.style.cursor = (themeBtn.isHovered || soundBtn.isHovered || isVolumePopupOpen) ? 'pointer' : 'default';
         return;
     }
 
-    let anyHovered = themeBtn.isHovered || soundBtn.isHovered || recordsNavBtn.isHovered;
+    let anyHovered = themeBtn.isHovered || soundBtn.isHovered || recordsNavBtn.isHovered || isVolumePopupOpen;
     if (state === 'records' && scrollbarThumbRect && isInsideRect(pos.x, pos.y, scrollbarThumbRect)) {
         anyHovered = true;
     }
@@ -233,6 +277,10 @@ canvas.addEventListener('mousemove', function (e) {
 
 canvas.addEventListener('click', function (e) {
     const pos = getMousePos(e);
+
+    if (isVolumePopupOpen && isInsideRect(pos.x, pos.y, volumePopupRect)) {
+        return;
+    }
 
     if (isInsideRect(pos.x, pos.y, themeBtn)) {
         isDarkMode = !isDarkMode;
@@ -331,6 +379,7 @@ function drawTopControls(theme) {
         ctx.fillText('🏆 Рекорды', recordsNavBtn.x + recordsNavBtn.width / 2, recordsNavBtn.y + recordsNavBtn.height / 2);
     }
 
+    // Кнопка переключения темы
     ctx.fillStyle = themeBtn.isHovered ? theme.secBtnHover : theme.secBtnBg;
     ctx.fillRect(themeBtn.x, themeBtn.y, themeBtn.width, themeBtn.height);
     ctx.fillStyle = theme.secBtnText;
@@ -342,15 +391,54 @@ function drawTopControls(theme) {
         themeBtn.x + themeBtn.width / 2,
         themeBtn.y + themeBtn.height / 2);
 
+    // Кнопка звука
     ctx.fillStyle = soundBtn.isHovered ? theme.secBtnHover : theme.secBtnBg;
     ctx.fillRect(soundBtn.x, soundBtn.y, soundBtn.width, soundBtn.height);
     ctx.fillStyle = theme.secBtnText;
     ctx.font = 'bold 16px sans-serif';
     const soundOn = typeof Sound === 'undefined' || Sound.enabled;
+    const currentVol = (typeof Sound !== 'undefined' && typeof Sound.volume === 'number') ? Sound.volume : 0.5;
+    const soundIcon = !soundOn ? '🔇' : (currentVol < 0.5 ? '🔉' : '🔊');
     ctx.fillText(
-        soundOn ? '🔊' : '🔇',
+        soundIcon,
         soundBtn.x + soundBtn.width / 2,
         soundBtn.y + soundBtn.height / 2);
+
+    // Всплывающий ползунок громкости при наведении
+    volumePopupRect.x = Math.round(soundBtn.x + (soundBtn.width - volumePopupRect.width) / 2);
+    volumePopupRect.y = soundBtn.y + soundBtn.height + 6;
+
+    if (isVolumePopupOpen) {
+        ctx.fillStyle = theme.cardBg;
+        ctx.fillRect(volumePopupRect.x, volumePopupRect.y, volumePopupRect.width, volumePopupRect.height);
+        ctx.strokeStyle = theme.border;
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(volumePopupRect.x, volumePopupRect.y, volumePopupRect.width, volumePopupRect.height);
+
+        const displayVol = soundOn ? Math.round(currentVol * 100) : 0;
+        ctx.fillStyle = theme.text;
+        ctx.font = 'bold 11px sans-serif';
+        ctx.fillText(displayVol + '%', volumePopupRect.x + volumePopupRect.width / 2, volumePopupRect.y + 16);
+
+        volumeTrackRect.x = Math.round(volumePopupRect.x + (volumePopupRect.width - volumeTrackRect.width) / 2);
+        volumeTrackRect.y = volumePopupRect.y + 32;
+
+        ctx.fillStyle = theme.secBtnBg;
+        ctx.fillRect(volumeTrackRect.x, volumeTrackRect.y, volumeTrackRect.width, volumeTrackRect.height);
+
+        const fillH = Math.round(volumeTrackRect.height * (displayVol / 100));
+        const fillY = volumeTrackRect.y + volumeTrackRect.height - fillH;
+        ctx.fillStyle = theme.btnBg;
+        ctx.fillRect(volumeTrackRect.x, fillY, volumeTrackRect.width, fillH);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(volumeTrackRect.x + volumeTrackRect.width / 2, fillY, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+    }
 
     ctx.textBaseline = 'alphabetic';
 }

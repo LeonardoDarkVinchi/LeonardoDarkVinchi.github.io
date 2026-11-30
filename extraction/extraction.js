@@ -33,6 +33,9 @@ class ExtractionRPG {
         if (this.handleKeyUpBound) {
             window.removeEventListener('keyup', this.handleKeyUpBound);
         }
+        if (window.ExtractionSound) {
+            window.ExtractionSound.stopAmbient();
+        }
     }
 
     updateLayout() {
@@ -94,7 +97,7 @@ class ExtractionRPG {
             this.player.projSpeed = w.projSpeed || 14;
             this.player.attackCdMax = w.cd || 400;
             this.player.critChance = w.crit || 0.05;
-			this.player.weaponEffects = w.effects || [];
+            this.player.weaponEffects = w.effects || [];
         } else {
             this.player.dmg = 5;
             this.player.isRanged = false;
@@ -103,8 +106,8 @@ class ExtractionRPG {
             this.player.projSpeed = 0;
             this.player.attackCdMax = 320;
             this.player.critChance = 0.05;
-			this.player.weaponEffects = [];
-		}
+            this.player.weaponEffects = [];
+        }
     }
 
     startRaid(startX, startY, startAim) {
@@ -141,17 +144,16 @@ class ExtractionRPG {
 
         this.enemies = [];
         this.projectiles = [];
-		this.enemyProjectiles = [];
+        this.enemyProjectiles = [];
         this.lootDrops = [];
         this.floatingTexts = [];
 
-            this.portal = null;
-    this.killsForBoss = 8;
-    this.bossSpawned = false;
-    this.extractProgress = 0;
-    this.raidTime = 0;
-    this.kills = 0;
-
+        this.portal = null;
+        this.killsForBoss = 8;
+        this.bossSpawned = false;
+        this.extractProgress = 0;
+        this.raidTime = 0;
+        this.kills = 0;
 
         for (let i = 0; i < 8; i++) {
             window.ExtractionRaid.spawnEnemyAroundPlayer(this);
@@ -211,8 +213,8 @@ class ExtractionRPG {
         this.player.hp = Math.min(this.player.maxHp, this.player.hp + pot.power);
         this.profile.equipped.potion = null;
         this.saveProfile();
-        if (typeof Sound !== 'undefined')
-            Sound.play('win');
+        if (window.ExtractionSound)
+            window.ExtractionSound.playSfx('potion');
     }
 
     moveStashToBackpack(index) {
@@ -551,15 +553,15 @@ class ExtractionRPG {
         }
         ctx.restore();
     }
-	
+
     drawItemTooltip() {
         const item = this.hoveredItem;
         if (!item)
             return;
         const ctx = this.ctx;
         const hasModules = item.modules && item.modules.length > 0;
-    const w = 290;
-    const h = hasModules ? 174 : 88;
+        const w = 290;
+        const h = hasModules ? 174 : 88;
         let tx = this.mousePos.x + 16;
         let ty = this.mousePos.y + 16;
         if (tx + w > this.canvas.width - 10)
@@ -596,12 +598,12 @@ class ExtractionRPG {
                     ctx.font = 'bold 11px sans-serif';
                     ctx.fillText('• ' + m.label + ': ' + m.name, tx + 10, my);
                     ctx.fillStyle = '#cbd5e1';
-          ctx.font = '11px sans-serif';
-          const effStr = m.effect ? (' ' + m.effect.icon + Math.round(m.effect.chance * 100) + '%') : '';
-          const bonusStr = '+' + m.dmg + ' ур.' + effStr;
-          ctx.textAlign = 'right';
-          ctx.fillText(bonusStr, tx + w - 10, my);
-          ctx.textAlign = 'left';
+                    ctx.font = '11px sans-serif';
+                    const effStr = m.effect ? (' ' + m.effect.icon + Math.round(m.effect.chance * 100) + '%') : '';
+                    const bonusStr = '+' + m.dmg + ' ур.' + effStr;
+                    ctx.textAlign = 'right';
+                    ctx.fillText(bonusStr, tx + w - 10, my);
+                    ctx.textAlign = 'left';
                 }
             }
         } else {
@@ -831,9 +833,13 @@ class ExtractionRPG {
         const dt = Math.min(50, timestamp - this.lastTime);
         this.lastTime = timestamp;
         if (this.state === 'lobby') {
+            if (window.ExtractionSound)
+                window.ExtractionSound.playAmbient('camp');
             window.ExtractionCamp.update(this, dt);
             window.ExtractionCamp.draw(this, theme, timestamp);
         } else if (this.state === 'raid') {
+            if (window.ExtractionSound)
+                window.ExtractionSound.playAmbient('raid');
             window.ExtractionRaid.update(this, dt);
             if (this.state === 'raid') {
                 window.ExtractionRaid.draw(this, theme, timestamp);
@@ -842,9 +848,13 @@ class ExtractionRPG {
             this.drawEndScreen('💀 Вы погибли в вылазке!', 'Всё надетое снаряжение и рюкзак потеряны.', '#f87171');
         } else if (this.state === 'extracted') {
             this.drawEndScreen('🌀 Успешная эвакуация!', 'Вы вернулись с полным рюкзаком добычи.', '#4ade80');
+        } else {
+            if (window.ExtractionSound)
+                window.ExtractionSound.stopAmbient();
         }
     }
 }
+
 registerGame({
     id: 'extraction_rpg',
     title: '⚔️ Extraction RPG',

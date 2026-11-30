@@ -93,6 +93,9 @@ window.ExtractionCamp = {
             return;
 
         const w = game.profile.equipped.weapon;
+        const sfxType = w ? w.subType : 'fist';
+        if (window.ExtractionSound)
+            window.ExtractionSound.playSfx(sfxType);
         const cd = w ? w.cd : 350;
         const isRanged = w ? Boolean(w.isRanged) : false;
         const reach = w ? w.reach : 1.5;
@@ -105,8 +108,6 @@ window.ExtractionCamp = {
         p.attackAngle = p.aimAngle;
 
         if (isRanged) {
-            if (typeof Sound !== 'undefined')
-                Sound.play('flag');
             game.campProjectiles.push({
                 x: p.x + Math.cos(p.aimAngle) * 0.45,
                 y: p.y + Math.sin(p.aimAngle) * 0.45,
@@ -120,8 +121,6 @@ window.ExtractionCamp = {
             return;
         }
 
-        if (typeof Sound !== 'undefined')
-            Sound.play('open');
         const dx = game.campDummy.x - p.x;
         const dy = game.campDummy.y - p.y;
         const dist = Math.hypot(dx, dy);
