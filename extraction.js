@@ -8,101 +8,243 @@ class ExtractionRPG {
             common: {
                 name: 'Обычн.',
                 color: '#94a3b8',
-                mult: 1.0
+                mult: 1.0,
+                rank: 1
             },
             rare: {
                 name: 'Редк.',
                 color: '#38bdf8',
-                mult: 1.5
+                mult: 1.45,
+                rank: 2
             },
             epic: {
                 name: 'Эпик',
                 color: '#a855f7',
-                mult: 2.2
+                mult: 2.0,
+                rank: 3
             },
             legendary: {
                 name: 'Легенд.',
                 color: '#f59e0b',
-                mult: 3.2
+                mult: 2.8,
+                rank: 4
             }
         };
 
-        // Шаблоны предметов: 3 оружия ближнего боя + 2 дальнобойных + броня + зелье
-        this.itemTemplates = new Array({
-            type: 'weapon',
+        // Базовые архетипы оружия и их 3 слота модулей
+        this.weaponArchetypes = new Array({
             subType: 'sword',
             isRanged: false,
-            name: 'Железный меч',
-            baseVal: 11,
+            name: 'меч',
+            icon: '🗡️',
+            titleSlotIndex: 0,
+            baseDmg: 9,
+            baseCd: 400,
+            baseReach: 1.85,
             arc: 1.75,
-            reach: 1.9,
-            cd: 380,
-            icon: '🗡️'
+            baseCrit: 0.06,
+            slots: new Array({
+                key: 'blade',
+                label: 'Клинок',
+                names: new Array('Ржавый', 'Стальной', 'Дамасский', 'Рунный'),
+                titleAdjs: new Array('Ржавый', 'Стальной', 'Дамасский', 'Рунный'),
+                dmg: 6,
+                speed: 0,
+                crit: 0.01,
+                reach: 0.15
+            }, {
+                key: 'guard',
+                label: 'Гарда',
+                names: new Array('Простая', 'Кованая', 'Усиленная', 'Золотая'),
+                dmg: 2,
+                speed: 0.04,
+                crit: 0.05,
+                reach: 0
+            }, {
+                key: 'hilt',
+                label: 'Рукоять',
+                names: new Array('Грубая', 'Кожаная', 'Балансная', 'Драконья'),
+                dmg: 1,
+                speed: 0.10,
+                crit: 0.03,
+                reach: 0
+            })
         }, {
-            type: 'weapon',
             subType: 'axe',
             isRanged: false,
-            name: 'Боевой топор',
-            baseVal: 15,
+            name: 'топор',
+            icon: '🪓',
+            titleSlotIndex: 0,
+            baseDmg: 13,
+            baseCd: 540,
+            baseReach: 1.6,
             arc: 2.85,
-            reach: 1.65,
-            cd: 520,
-            icon: '🪓'
+            baseCrit: 0.08,
+            slots: new Array({
+                key: 'head',
+                label: 'Лезвие',
+                names: new Array('Щербатое', 'Тяжёлое', 'Секирное', 'Палача'),
+                titleAdjs: new Array('Щербатый', 'Тяжёлый', 'Секирный', 'Карающий'),
+                dmg: 9,
+                speed: -0.04,
+                crit: 0.03,
+                reach: 0.1
+            }, {
+                key: 'pommel',
+                label: 'Навершие',
+                names: new Array('Чугунное', 'Шипастое', 'Резное', 'Яростное'),
+                dmg: 3,
+                speed: 0.03,
+                crit: 0.06,
+                reach: 0
+            }, {
+                key: 'haft',
+                label: 'Топорище',
+                names: new Array('Короткое', 'Ясеневое', 'Дубовое', 'Рунное'),
+                dmg: 1,
+                speed: 0.11,
+                crit: 0.02,
+                reach: 0.15
+            })
         }, {
-            type: 'weapon',
             subType: 'spear',
             isRanged: false,
-            name: 'Пика стража',
-            baseVal: 12,
+            name: 'копьё',
+            icon: '🔱',
+            titleSlotIndex: 0,
+            baseDmg: 10,
+            baseCd: 430,
+            baseReach: 2.65,
             arc: 0.65,
-            reach: 2.8,
-            cd: 420,
-            icon: '🔱'
+            baseCrit: 0.09,
+            slots: new Array({
+                key: 'tip',
+                label: 'Наконечник',
+                names: new Array('Медный', 'Гранёный', 'Бронебойный', 'Звёздный'),
+                titleAdjs: new Array('Медное', 'Гранёное', 'Бронебойное', 'Звёздное'),
+                dmg: 7,
+                speed: 0,
+                crit: 0.04,
+                reach: 0.2
+            }, {
+                key: 'binding',
+                label: 'Обмотка',
+                names: new Array('Тканевая', 'Жильная', 'Кольчужная', 'Мифриловая'),
+                dmg: 2,
+                speed: 0.06,
+                crit: 0.05,
+                reach: 0
+            }, {
+                key: 'shaft',
+                label: 'Древко',
+                names: new Array('Ивовое', 'Бамбуковое', 'Железное', 'Лёгкое'),
+                dmg: 1,
+                speed: 0.09,
+                crit: 0.02,
+                reach: 0.25
+            })
         }, {
-            type: 'weapon',
             subType: 'bow',
             isRanged: true,
-            name: 'Охотничий лук',
-            baseVal: 10,
+            name: 'лук',
+            icon: '🏹',
+            titleSlotIndex: 0,
+            baseDmg: 9,
+            baseCd: 440,
+            baseReach: 9.0,
             projSpeed: 13.5,
-            reach: 9.5,
-            cd: 430,
-            icon: '🏹'
+            baseCrit: 0.10,
+            slots: new Array({
+                key: 'limbs',
+                label: 'Плечи',
+                names: new Array('Гибкие', 'Тисовые', 'Композитные', 'Драконьи'),
+                titleAdjs: new Array('Гибкий', 'Тисовый', 'Композитный', 'Драконий'),
+                dmg: 6,
+                speed: 0.02,
+                crit: 0.02,
+                reach: 1.2
+            }, {
+                key: 'string',
+                label: 'Тетива',
+                names: new Array('Пеньковая', 'Шёлковая', 'Тугого боя', 'Призрачная'),
+                dmg: 2,
+                speed: 0.11,
+                crit: 0.05,
+                reach: 0.8
+            }, {
+                key: 'riser',
+                label: 'Рукоять',
+                names: new Array('Простая', 'Удобная', 'Охотничья', 'Снайперская'),
+                dmg: 1,
+                speed: 0.06,
+                crit: 0.06,
+                reach: 0.5
+            })
         }, {
-            type: 'weapon',
             subType: 'crossbow',
             isRanged: true,
-            name: 'Тяжёлый арбалет',
-            baseVal: 17,
+            name: 'арбалет',
+            icon: '🎯',
+            titleSlotIndex: 1,
+            baseDmg: 15,
+            baseCd: 680,
+            baseReach: 11.0,
             projSpeed: 18.0,
-            reach: 11.5,
-            cd: 680,
-            icon: '🎯'
-        }, {
+            baseCrit: 0.12,
+            slots: new Array({
+                key: 'prod',
+                label: 'Дуга',
+                names: new Array('Деревянная', 'Стальная', 'Рессорная', 'Титановая'),
+                dmg: 10,
+                speed: -0.02,
+                crit: 0.03,
+                reach: 1.5
+            }, {
+                key: 'trigger',
+                label: 'Механизм',
+                names: new Array('Тугой', 'Смазанный', 'Шестерёнчатый', 'Самовзводный'),
+                titleAdjs: new Array('Тугой', 'Смазанный', 'Шестерёнчатый', 'Самовзводный'),
+                dmg: 2,
+                speed: 0.14,
+                crit: 0.06,
+                reach: 0
+            }, {
+                key: 'stock',
+                label: 'Ложе',
+                names: new Array('Грубое', 'Ореховое', 'Прицельное', 'Королевское'),
+                dmg: 2,
+                speed: 0.04,
+                crit: 0.07,
+                reach: 1.0
+            })
+        });
+
+        this.armorAndPotions = new Array({
             type: 'armor',
             name: 'Кожанка',
-            baseVal: 20,
+            baseVal: 22,
             icon: '🧥'
         }, {
             type: 'armor',
             name: 'Кольчуга',
-            baseVal: 35,
+            baseVal: 38,
             icon: '🛡️'
         }, {
             type: 'armor',
             name: 'Латы титана',
-            baseVal: 55,
+            baseVal: 58,
             icon: '🦾'
         }, {
             type: 'potion',
             name: 'Зелье здоровья',
-            baseVal: 45,
+            baseVal: 50,
             icon: '🧪'
         });
 
         this.state = 'lobby';
         this.isInventoryOpen = false;
         this.isConfirmExitOpen = false;
+        this.hoveredItem = null;
         this.mousePos = {
             x: canvas.width / 2 + 50,
             y: canvas.height / 2
@@ -116,6 +258,12 @@ class ExtractionRPG {
 
         this.buttons = new Array();
         this.updateLayout();
+    }
+
+    destroy() {
+        if (this.handleKeyUpBound) {
+            window.removeEventListener('keyup', this.handleKeyUpBound);
+        }
     }
 
     updateLayout() {
@@ -172,53 +320,118 @@ class ExtractionRPG {
         localStorage.setItem('extRpgSave', JSON.stringify(this.profile));
     }
 
-    generateItem(forcedType, forcedRarity, levelBonus) {
-        const pool = forcedType
-             ? this.itemTemplates.filter(function (t) {
-                return t.type === forcedType;
-            })
-             : this.itemTemplates;
+    rollRarity(forcedRarity) {
+        if (forcedRarity && this.rarities[forcedRarity])
+            return forcedRarity;
+        const roll = Math.random();
+        if (roll < 0.55)
+            return 'common';
+        if (roll < 0.83)
+            return 'rare';
+        if (roll < 0.96)
+            return 'epic';
+        return 'legendary';
+    }
+    generateWeapon(forcedRarity, levelBonus) {
+        const arch = this.weaponArchetypes[Math.floor(Math.random() * this.weaponArchetypes.length)];
+        const modules = new Array();
+        let totalDmg = arch.baseDmg + (levelBonus || 0) * 3;
+        let speedBonus = 0;
+        let totalCrit = arch.baseCrit;
+        let totalReach = arch.baseReach;
+        let rankSum = 0;
+        let weaponPrefix = '';
 
-        const tpl = pool[Math.floor(Math.random() * pool.length)];
-        let rarityKey = forcedRarity;
+        for (let i = 0; i < arch.slots.length; i++) {
+            const slot = arch.slots[i];
+            const rKey = this.rollRarity(forcedRarity);
+            const rInfo = this.rarities[rKey];
+            const modName = slot.names[rInfo.rank - 1];
 
-        if (!rarityKey) {
-            const roll = Math.random();
-            if (roll < 0.55)
-                rarityKey = 'common';
-            else if (roll < 0.83)
-                rarityKey = 'rare';
-            else if (roll < 0.96)
-                rarityKey = 'epic';
-            else
-                rarityKey = 'legendary';
+            if (i === arch.titleSlotIndex) {
+                weaponPrefix = slot.titleAdjs ? slot.titleAdjs[rInfo.rank - 1] : modName;
+            }
+
+            const modDmg = Math.round(slot.dmg * rInfo.mult);
+            const modSpeed = Number((slot.speed * rInfo.mult).toFixed(2));
+            const modCrit = Number((slot.crit * rInfo.mult).toFixed(3));
+            const modReach = Number((slot.reach * (0.8 + rInfo.rank * 0.15)).toFixed(2));
+
+            totalDmg += modDmg;
+            speedBonus += modSpeed;
+            totalCrit += modCrit;
+            totalReach += modReach;
+            rankSum += rInfo.rank;
+
+            modules.push({
+                label: slot.label,
+                name: modName,
+                rarity: rKey,
+                color: rInfo.color,
+                dmg: modDmg,
+                speed: modSpeed,
+                crit: modCrit
+            });
         }
 
-        const rInfo = this.rarities[rarityKey];
-        const power = Math.round((tpl.baseVal + (levelBonus || 0) * 3) * rInfo.mult);
+        const avgRank = Math.round(rankSum / arch.slots.length);
+        const overallKey = avgRank >= 4 ? 'legendary' : (avgRank === 3 ? 'epic' : (avgRank === 2 ? 'rare' : 'common'));
+        const overallRarity = this.rarities[overallKey];
 
-        const item = {
+        const speedMult = Math.max(0.5, 1 + speedBonus);
+        const finalCd = Math.max(180, Math.round(arch.baseCd / speedMult));
+        const finalCrit = Math.min(0.75, Number(totalCrit.toFixed(2)));
+        const finalReach = Number(totalReach.toFixed(2));
+
+        return {
+            id: Date.now() + '_' + Math.random().toString(36).substr(2, 5),
+            type: 'weapon',
+            subType: arch.subType,
+            isRanged: Boolean(arch.isRanged),
+            name: weaponPrefix + ' ' + arch.name,
+            icon: arch.icon,
+            rarity: overallKey,
+            rarityName: overallRarity.name,
+            color: overallRarity.color,
+            power: totalDmg,
+            cd: finalCd,
+            aps: Number((1000 / finalCd).toFixed(2)),
+            crit: finalCrit,
+            reach: finalReach,
+            arc: arch.arc || 0,
+            projSpeed: arch.projSpeed || 14,
+            modules: modules,
+            price: Math.max(20, Math.round(totalDmg * 2.8 + finalCrit * 120))
+        };
+    }
+
+    generateItem(forcedType, forcedRarity, levelBonus) {
+        if (forcedType === 'weapon' || (!forcedType && Math.random() < 0.6)) {
+            return this.generateWeapon(forcedRarity, levelBonus);
+        }
+
+        const pool = forcedType
+             ? this.armorAndPotions.filter(function (t) {
+                return t.type === forcedType;
+            })
+             : this.armorAndPotions;
+
+        const tpl = pool[Math.floor(Math.random() * pool.length)];
+        const rKey = this.rollRarity(forcedRarity);
+        const rInfo = this.rarities[rKey];
+        const power = Math.round((tpl.baseVal + (levelBonus || 0) * 4) * rInfo.mult);
+
+        return {
             id: Date.now() + '_' + Math.random().toString(36).substr(2, 5),
             type: tpl.type,
             name: tpl.name,
             icon: tpl.icon,
-            rarity: rarityKey,
+            rarity: rKey,
             rarityName: rInfo.name,
             color: rInfo.color,
             power: power,
-            price: Math.max(15, Math.round(power * 2.5))
+            price: Math.max(15, Math.round(power * 2.4))
         };
-
-        if (tpl.type === 'weapon') {
-            item.subType = tpl.subType;
-            item.isRanged = Boolean(tpl.isRanged);
-            item.arc = tpl.arc || 0;
-            item.reach = tpl.reach || 1.9;
-            item.projSpeed = tpl.projSpeed || 14;
-            item.cd = tpl.cd || 400;
-        }
-
-        return item;
     }
 
     recalcPlayerStats() {
@@ -241,7 +454,8 @@ class ExtractionRPG {
             this.player.attackArc = w.arc || 1.75;
             this.player.attackReach = w.reach || 1.9;
             this.player.projSpeed = w.projSpeed || 14;
-            this.player.attackCdMax = w.cd || 380;
+            this.player.attackCdMax = w.cd || 400;
+            this.player.critChance = w.crit || 0.05;
         } else {
             this.player.dmg = 5;
             this.player.isRanged = false;
@@ -249,6 +463,7 @@ class ExtractionRPG {
             this.player.attackReach = 1.35;
             this.player.projSpeed = 0;
             this.player.attackCdMax = 320;
+            this.player.critChance = 0.05;
         }
     }
 
@@ -257,6 +472,7 @@ class ExtractionRPG {
         this.saveProfile();
         this.isInventoryOpen = false;
         this.isConfirmExitOpen = false;
+        this.hoveredItem = null;
 
         this.player = {
             x: 0,
@@ -264,6 +480,7 @@ class ExtractionRPG {
             hp: 100,
             maxHp: 100,
             dmg: 5,
+            critChance: 0.05,
             isRanged: false,
             attackArc: 1.4,
             attackReach: 1.35,
@@ -284,6 +501,7 @@ class ExtractionRPG {
         this.enemies = new Array();
         this.projectiles = new Array();
         this.lootDrops = new Array();
+        this.floatingTexts = new Array();
 
         this.portal = null;
         this.portalTimer = 25000;
@@ -336,7 +554,7 @@ class ExtractionRPG {
         if (typeof Sound !== 'undefined')
             Sound.play('boom');
     }
-    // Детерминированный генератор объектов природы: 'tree' | 'rock' | null
+
     getObstacleType(gx, gy) {
         if (Math.abs(gx) <= 2 && Math.abs(gy) <= 2)
             return null;
@@ -349,7 +567,6 @@ class ExtractionRPG {
         return null;
     }
 
-    // Декоративные элементы земли (трава, цветы, мелкие камешки)
     getGroundDecor(gx, gy) {
         const hash = Math.sin(gx * 269.5 + gy * 183.3) * 19432.123;
         const val = hash - Math.floor(hash);
@@ -379,7 +596,6 @@ class ExtractionRPG {
         }
         return true;
     }
-
     spawnEnemyAroundPlayer() {
         const angle = Math.random() * Math.PI * 2;
         const dist = 9 + Math.random() * 8;
@@ -440,9 +656,20 @@ class ExtractionRPG {
         return Math.abs(diff);
     }
 
-    handleEnemyHit(enemyIndex, damage, knockbackDist, hitAngle) {
+    handleEnemyHit(enemyIndex, baseDamage, knockbackDist, hitAngle) {
         const en = this.enemies[enemyIndex];
-        en.hp -= damage;
+        const isCrit = Math.random() < this.player.critChance;
+        const finalDmg = isCrit ? Math.round(baseDamage * 1.8) : baseDamage;
+        en.hp -= finalDmg;
+
+        this.floatingTexts.push({
+            x: en.x,
+            y: en.y - 0.5,
+            text: isCrit ? (finalDmg + '!') : String(finalDmg),
+            color: isCrit ? '#facc15' : '#ffffff',
+            isCrit: isCrit,
+            life: 650
+        });
 
         if (knockbackDist > 0) {
             const pushX = en.x + Math.cos(hitAngle) * knockbackDist;
@@ -466,7 +693,7 @@ class ExtractionRPG {
                 amount: goldDrop
             });
 
-            if (en.isElite || Math.random() < 0.48) {
+            if (en.isElite || Math.random() < 0.5) {
                 const rarity = en.isElite && Math.random() < 0.4 ? 'rare' : null;
                 const item = this.generateItem(null, rarity, en.zoneLevel);
                 this.lootDrops.push({
@@ -481,9 +708,8 @@ class ExtractionRPG {
         }
     }
 
-    // Атака: выстрел стрелой/болтом для дальнобойного или удар по конусу для ближнего
     playerAttack() {
-        if (this.player.attackCooldown > 0 || this.state !== 'raid' || this.isInventoryOpen)
+        if (this.player.attackCooldown > 0 || this.state !== 'raid' || this.isInventoryOpen || this.isConfirmExitOpen)
             return;
 
         this.player.attackCooldown = this.player.attackCdMax;
@@ -531,13 +757,12 @@ class ExtractionRPG {
             }
         }
     }
+
     usePotion() {
         if (this.state !== 'raid')
             return;
         const pot = this.profile.equipped.potion;
-        if (!pot)
-            return;
-        if (this.player.hp >= this.player.maxHp)
+        if (!pot || this.player.hp >= this.player.maxHp)
             return;
 
         this.player.hp = Math.min(this.player.maxHp, this.player.hp + pot.power);
@@ -565,6 +790,13 @@ class ExtractionRPG {
         if (this.player.invulnTimer > 0)
             this.player.invulnTimer = Math.max(0, this.player.invulnTimer - dt);
 
+        for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
+            this.floatingTexts[i].y -= 1.2 * dtSec;
+            this.floatingTexts[i].life -= dt;
+            if (this.floatingTexts[i].life <= 0)
+                this.floatingTexts.splice(i, 1);
+        }
+
         let dx = 0;
         let dy = 0;
         if (this.keys['arrowleft'] || this.keys['a'] || this.keys['ф'])
@@ -582,15 +814,12 @@ class ExtractionRPG {
             dy /= len;
 
             const step = this.player.speed * dtSec;
-            if (this.canMoveTo(this.player.x + dx * step, this.player.y)) {
+            if (this.canMoveTo(this.player.x + dx * step, this.player.y))
                 this.player.x += dx * step;
-            }
-            if (this.canMoveTo(this.player.x, this.player.y + dy * step)) {
+            if (this.canMoveTo(this.player.x, this.player.y + dy * step))
                 this.player.y += dy * step;
-            }
         }
 
-        // Обновление стрел и арбалетных болтов
         for (let i = this.projectiles.length - 1; i >= 0; i--) {
             const p = this.projectiles[i];
             const stepX = p.vx * dtSec;
@@ -615,12 +844,10 @@ class ExtractionRPG {
                 }
             }
 
-            if (hitEnemy) {
+            if (hitEnemy)
                 this.projectiles.splice(i, 1);
-            }
         }
 
-        // Обновление врагов
         for (let i = this.enemies.length - 1; i >= 0; i--) {
             const en = this.enemies[i];
             const dist = Math.hypot(en.x - this.player.x, en.y - this.player.y);
@@ -660,7 +887,6 @@ class ExtractionRPG {
             this.spawnEnemyAroundPlayer();
         }
 
-        // Подбор лута
         for (let i = this.lootDrops.length - 1; i >= 0; i--) {
             const drop = this.lootDrops[i];
             if (Math.hypot(drop.x - this.player.x, drop.y - this.player.y) < 0.85) {
@@ -678,12 +904,10 @@ class ExtractionRPG {
             }
         }
 
-        // Таймер портала эвакуации
         if (!this.portal) {
             this.portalTimer -= dt;
-            if (this.portalTimer <= 0) {
+            if (this.portalTimer <= 0)
                 this.spawnPortal();
-            }
         } else {
             this.portal.lifeTimer -= dt;
             const distToPortal = Math.hypot(this.portal.x - this.player.x, this.portal.y - this.player.y);
@@ -705,9 +929,41 @@ class ExtractionRPG {
             }
         }
     }
+    handleEscape() {
+        if (this.state === 'raid') {
+            if (this.isInventoryOpen) {
+                this.isInventoryOpen = false;
+                this.hoveredItem = null;
+                if (typeof Sound !== 'undefined')
+                    Sound.play('click');
+                return true;
+            }
+            if (this.isConfirmExitOpen) {
+                this.isConfirmExitOpen = false;
+                if (typeof Sound !== 'undefined')
+                    Sound.play('click');
+                return true;
+            }
+            this.isConfirmExitOpen = true;
+            if (typeof Sound !== 'undefined')
+                Sound.play('flag');
+            return true;
+        }
+        return false;
+    }
+
     handleMouseMove(mx, my) {
         this.mousePos.x = mx;
         this.mousePos.y = my;
+        this.hoveredItem = null;
+
+        for (let i = 0; i < this.buttons.length; i++) {
+            const btn = this.buttons[i];
+            if (btn.item && mx >= btn.x && mx <= btn.x + btn.w && my >= btn.y && my <= btn.y + btn.h) {
+                this.hoveredItem = btn.item;
+                break;
+            }
+        }
     }
 
     handleKeyDown(key) {
@@ -716,71 +972,25 @@ class ExtractionRPG {
 
         if (this.state === 'raid') {
             if (k === 'i' || k === 'ш' || k === 'tab') {
-                this.isInventoryOpen = !this.isInventoryOpen;
-                if (typeof Sound !== 'undefined')
-                    Sound.play('click');
-                return;
-            }
-
-            if (this.isInventoryOpen)
-                return;
-
-            if (k === ' ') {
-                this.playerAttack();
-            } else if (k === 'q' || k === 'e' || k === 'й' || k === 'у' || k === '1') {
-                this.usePotion();
-            }
-
-            if (e.key === 'Escape') {
-                if (state === 'game') {
-                    if (activeGameInstance && typeof activeGameInstance.handleEscape === 'function') {
-                        if (activeGameInstance.handleEscape())
-                            return;
-                    }
-                    exitToPreviousMenu();
-                } else if (state === 'settings') {
-                    state = 'submenu';
-                } else if (state === 'submenu' || state === 'records') {
-                    selectedGame = null;
-                    state = 'menu';
+                if (!this.isConfirmExitOpen) {
+                    this.isInventoryOpen = !this.isInventoryOpen;
+                    this.hoveredItem = null;
+                    if (typeof Sound !== 'undefined')
+                        Sound.play('click');
                 }
                 return;
             }
+            if (this.isInventoryOpen || this.isConfirmExitOpen)
+                return;
 
+            if (k === ' ')
+                this.playerAttack();
+            else if (k === 'q' || k === 'e' || k === 'й' || k === 'у' || k === '1')
+                this.usePotion();
         } else if (this.state === 'dead' || this.state === 'extracted') {
-            if (k === ' ' || k === 'enter') {
+            if (k === ' ' || k === 'enter')
                 this.state = 'lobby';
-            }
         }
-    }
-
-    handleEscape() {
-        if (this.state === 'raid') {
-            // 1. Если открыт рюкзак — просто закрываем его
-            if (this.isInventoryOpen) {
-                this.isInventoryOpen = false;
-                if (typeof Sound !== 'undefined')
-                    Sound.play('click');
-                return true;
-            }
-
-            // 2. Если окно подтверждения уже открыто — закрываем его и продолжаем рейд
-            if (this.isConfirmExitOpen) {
-                this.isConfirmExitOpen = false;
-                if (typeof Sound !== 'undefined')
-                    Sound.play('click');
-                return true;
-            }
-
-            // 3. Иначе открываем окно предупреждения о потере лута
-            this.isConfirmExitOpen = true;
-            if (typeof Sound !== 'undefined')
-                Sound.play('flag');
-            return true;
-        }
-
-        // В лагере или на экранах конца рейда Esc работает как обычно (выход в главное меню)
-        return false;
     }
 
     handleKeyUp(e) {
@@ -801,7 +1011,7 @@ class ExtractionRPG {
             }
         }
 
-        if (this.state === 'raid' && !this.isInventoryOpen) {
+        if (this.state === 'raid' && !this.isInventoryOpen && !this.isConfirmExitOpen) {
             this.playerAttack();
         }
     }
@@ -824,15 +1034,12 @@ class ExtractionRPG {
         const item = this.profile.stash[index];
         if (!item)
             return;
-
         const slot = item.type;
         const prev = this.profile.equipped[slot];
         this.profile.equipped[slot] = item;
         this.profile.stash.splice(index, 1);
-
-        if (prev) {
+        if (prev)
             this.profile.stash.push(prev);
-        }
         this.saveProfile();
     }
 
@@ -840,7 +1047,6 @@ class ExtractionRPG {
         const item = this.profile.equipped[slot];
         if (!item || this.profile.stash.length >= 18)
             return;
-
         this.profile.stash.push(item);
         this.profile.equipped[slot] = null;
         this.saveProfile();
@@ -850,16 +1056,12 @@ class ExtractionRPG {
         const item = this.backpack[index];
         if (!item)
             return;
-
         const slot = item.type;
         const prev = this.profile.equipped[slot];
         this.profile.equipped[slot] = item;
         this.backpack.splice(index, 1);
-
-        if (prev) {
+        if (prev)
             this.backpack.push(prev);
-        }
-
         this.recalcPlayerStats();
         this.saveProfile();
     }
@@ -868,7 +1070,6 @@ class ExtractionRPG {
         const item = this.profile.equipped[slot];
         if (!item || this.backpack.length >= 8)
             return;
-
         this.backpack.push(item);
         this.profile.equipped[slot] = null;
         this.recalcPlayerStats();
@@ -880,7 +1081,6 @@ class ExtractionRPG {
         if (!item)
             return;
         this.backpack.splice(index, 1);
-
         this.lootDrops.push({
             x: this.player.x + (Math.random() - 0.5) * 0.6,
             y: this.player.y + 0.95,
@@ -893,23 +1093,75 @@ class ExtractionRPG {
         if (this.profile.gold < 60 || this.profile.stash.length >= 18)
             return;
         this.profile.gold -= 60;
-        const newItem = this.generateItem(null, null, 1);
-        this.profile.stash.push(newItem);
+        this.profile.stash.push(this.generateItem(null, null, 1));
         this.saveProfile();
         if (typeof Sound !== 'undefined')
             Sound.play('win');
     }
 
-    getWeaponTypeLabel(subType) {
-        if (subType === 'axe')
-            return 'Топор (Широкий)';
-        if (subType === 'spear')
-            return 'Копьё (Дальний)';
-        if (subType === 'bow')
-            return 'Лук (Стрельба)';
-        if (subType === 'crossbow')
-            return 'Арбалет (Снайп.)';
-        return 'Меч (Баланс)';
+    drawItemTooltip() {
+        const item = this.hoveredItem;
+        if (!item)
+            return;
+
+        const ctx = this.ctx;
+        const hasModules = item.modules && item.modules.length > 0;
+        const w = 270;
+        const h = hasModules ? 168 : 88;
+
+        let tx = this.mousePos.x + 16;
+        let ty = this.mousePos.y + 16;
+        if (tx + w > this.canvas.width - 10)
+            tx = this.mousePos.x - w - 12;
+        if (ty + h > this.canvas.height - 10)
+            ty = this.mousePos.y - h - 12;
+
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.96)';
+        ctx.fillRect(tx, ty, w, h);
+        ctx.strokeStyle = item.color;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(tx, ty, w, h);
+
+        ctx.fillStyle = item.color;
+        ctx.font = 'bold 14px sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText(item.icon + ' ' + item.name, tx + 10, ty + 22);
+
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = '12px sans-serif';
+        if (item.type === 'weapon') {
+            const critPct = Math.round((item.crit || 0) * 100);
+            const aps = item.aps || (1000 / (item.cd || 400)).toFixed(2);
+            ctx.fillText('Урон: ' + item.power + '  |  Скор: ' + aps + '/с  |  Крит: ' + critPct + '%', tx + 10, ty + 42);
+            ctx.fillStyle = '#94a3b8';
+            ctx.fillText('Дальность: ' + item.reach + ' м  |  Цена: ' + item.price + '💰', tx + 10, ty + 60);
+
+            if (hasModules) {
+                ctx.strokeStyle = '#334155';
+                ctx.beginPath();
+                ctx.moveTo(tx + 10, ty + 70);
+                ctx.lineTo(tx + w - 10, ty + 70);
+                ctx.stroke();
+
+                for (let i = 0; i < item.modules.length; i++) {
+                    const m = item.modules[i];
+                    const my = ty + 88 + i * 24;
+                    ctx.fillStyle = m.color;
+                    ctx.font = 'bold 11px sans-serif';
+                    ctx.fillText('• ' + m.label + ': ' + m.name, tx + 10, my);
+
+                    ctx.fillStyle = '#cbd5e1';
+                    ctx.font = '11px sans-serif';
+                    const bonusStr = '+' + m.dmg + ' ур. | ' + Math.round(m.crit * 100) + '% крит';
+                    ctx.textAlign = 'right';
+                    ctx.fillText(bonusStr, tx + w - 10, my);
+                    ctx.textAlign = 'left';
+                }
+            }
+        } else {
+            const statLabel = item.type === 'armor' ? ('Защита: +' + item.power + ' HP') : ('Лечение: +' + item.power + ' HP');
+            ctx.fillText(statLabel + '  |  Цена: ' + item.price + '💰', tx + 10, ty + 46);
+        }
     }
 
     drawLobby(theme) {
@@ -924,10 +1176,7 @@ class ExtractionRPG {
 
         ctx.fillStyle = '#f59e0b';
         ctx.font = 'bold 17px sans-serif';
-        ctx.fillText(
-            '💰 Золото: ' + this.profile.gold + '   |   🌀 Успешных выходов: ' + this.profile.extractions,
-            cx,
-            96);
+        ctx.fillText('💰 Золото: ' + this.profile.gold + '   |   🌀 Успешных выходов: ' + this.profile.extractions, cx, 96);
 
         if (this.lostOnDisconnect) {
             ctx.fillStyle = '#ef4444';
@@ -942,14 +1191,14 @@ class ExtractionRPG {
         ctx.fillStyle = theme.text;
         ctx.font = 'bold 18px sans-serif';
         ctx.textAlign = 'left';
-        ctx.fillText('Снаряжение (риск потери!)', leftX, panelTop);
+        ctx.fillText('Снаряжение (наведите для осмотра)', leftX, panelTop);
 
         const slots = new Array({
             key: 'weapon',
-            label: 'Оружие (Урон)'
+            label: 'Оружие'
         }, {
             key: 'armor',
-            label: 'Броня (+HP)'
+            label: 'Броня'
         }, {
             key: 'potion',
             label: 'Зелье (Q/E)'
@@ -970,17 +1219,20 @@ class ExtractionRPG {
             if (item) {
                 ctx.fillStyle = item.color;
                 ctx.font = 'bold 14px sans-serif';
-                ctx.fillText(item.icon + ' ' + item.name + ' (+' + item.power + ')', leftX + 12, sy + 19);
+                ctx.fillText(item.icon + ' ' + item.name, leftX + 12, sy + 19);
                 ctx.fillStyle = theme.subtext;
                 ctx.font = '11px sans-serif';
-                const subInfo = item.type === 'weapon' ? this.getWeaponTypeLabel(item.subType) : 'Клик — снять в схрон';
-                ctx.fillText(subInfo, leftX + 12, sy + 39);
+                const subText = item.type === 'weapon'
+                     ? ('Урон: ' + item.power + ' | Скор: ' + (item.aps || 2.5) + '/с | Крит: ' + Math.round((item.crit || 0) * 100) + '%')
+                     : ('Бонус: +' + item.power + ' HP (клик — снять)');
+                ctx.fillText(subText, leftX + 12, sy + 39);
 
                 this.buttons.push({
                     x: leftX,
                     y: sy,
                     w: 270,
                     h: 56,
+                    item: item,
                     onClick: () => {
                         this.unequipSlot(s.key);
                     }
@@ -1025,36 +1277,32 @@ class ExtractionRPG {
         const boxW = 122;
         const boxH = 52;
         const gap = 8;
-
         for (let i = 0; i < 18; i++) {
             const col = i % cols;
             const row = Math.floor(i / cols);
             const bx = rightX + col * (boxW + gap);
             const by = panelTop + 18 + row * (boxH + gap);
             const item = this.profile.stash[i];
-
             ctx.fillStyle = theme.cardBg;
             ctx.fillRect(bx, by, boxW, boxH);
             ctx.strokeStyle = item ? item.color : theme.border;
             ctx.lineWidth = item ? 1.5 : 1;
             ctx.strokeRect(bx, by, boxW, boxH);
-
             if (item) {
                 ctx.fillStyle = item.color;
-                ctx.font = 'bold 12px sans-serif';
+                ctx.font = 'bold 11px sans-serif';
                 ctx.textAlign = 'left';
                 ctx.fillText(item.icon + ' ' + item.name, bx + 6, by + 18);
-
                 ctx.fillStyle = theme.subtext;
                 ctx.font = '11px sans-serif';
                 ctx.fillText('+' + item.power + ' | ' + item.price + '💰', bx + 6, by + 38);
-
                 const idx = i;
                 this.buttons.push({
                     x: bx,
                     y: by,
                     w: boxW,
                     h: boxH,
+                    item: item,
                     onClick: () => {
                         this.equipFromStash(idx);
                     },
@@ -1066,7 +1314,6 @@ class ExtractionRPG {
                 });
             }
         }
-
         const startY = panelTop + 390;
         ctx.fillStyle = '#16a34a';
         ctx.fillRect(cx - 140, startY, 280, 52);
@@ -1076,7 +1323,6 @@ class ExtractionRPG {
         ctx.textBaseline = 'middle';
         ctx.fillText('⚔️ ОТПРАВИТЬСЯ В ВЫЛАЗКУ', cx, startY + 26);
         ctx.textBaseline = 'alphabetic';
-
         this.buttons.push({
             x: cx - 140,
             y: startY,
@@ -1086,29 +1332,26 @@ class ExtractionRPG {
                 this.startRaid();
             }
         });
+        this.drawItemTooltip();
     }
     drawTree(sx, sy, s) {
         const ctx = this.ctx;
         const cx = sx + s / 2;
         const cy = sy + s / 2;
 
-        // Тень под деревом
         ctx.fillStyle = 'rgba(2, 6, 23, 0.35)';
         ctx.beginPath();
         ctx.ellipse(cx + 3, cy + s * 0.28, s * 0.42, s * 0.22, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        // Ствол
         ctx.fillStyle = '#78350f';
         ctx.fillRect(cx - 4, cy + 2, 8, s * 0.32);
 
-        // Нижний ярус кроны
         ctx.fillStyle = '#14532d';
         ctx.beginPath();
         ctx.arc(cx, cy - 2, s * 0.42, 0, Math.PI * 2);
         ctx.fill();
 
-        // Верхний светлый ярус кроны
         ctx.fillStyle = '#15803d';
         ctx.beginPath();
         ctx.arc(cx - 3, cy - 6, s * 0.3, 0, Math.PI * 2);
@@ -1120,13 +1363,11 @@ class ExtractionRPG {
         const cx = sx + s / 2;
         const cy = sy + s / 2;
 
-        // Тень валуна
         ctx.fillStyle = 'rgba(2, 6, 23, 0.35)';
         ctx.beginPath();
         ctx.ellipse(cx + 2, cy + s * 0.25, s * 0.4, s * 0.2, 0, 0, Math.PI * 2);
         ctx.fill();
 
-        // Многогранный камень
         ctx.fillStyle = '#475569';
         ctx.beginPath();
         ctx.moveTo(cx - s * 0.36, cy + s * 0.16);
@@ -1137,7 +1378,6 @@ class ExtractionRPG {
         ctx.closePath();
         ctx.fill();
 
-        // Светлая грань
         ctx.fillStyle = '#64748b';
         ctx.beginPath();
         ctx.moveTo(cx - s * 0.24, cy - s * 0.2);
@@ -1148,40 +1388,33 @@ class ExtractionRPG {
         ctx.fill();
     }
 
-    // Отрисовка персонажа с руками и конкретным оружием, направленным на курсор
     drawPlayerWithWeapon(px, py) {
         const ctx = this.ctx;
         const w = this.profile.equipped.weapon;
         const subType = w ? w.subType : 'fist';
 
-        // Вычисляем угол взмаха для ближнего боя или угол прицеливания
         let renderAngle = this.player.aimAngle;
         if (!this.player.isRanged && this.player.attackAnim > 0) {
             const progress = 1 - this.player.attackAnim / 180;
-            const swingOffset = (progress - 0.5) * this.player.attackArc;
-            renderAngle = this.player.attackAngle + swingOffset;
+            renderAngle = this.player.attackAngle + (progress - 0.5) * this.player.attackArc;
         }
 
         ctx.save();
         ctx.translate(px, py);
         ctx.rotate(renderAngle);
 
-        // Тело героя
         ctx.fillStyle = '#38bdf8';
         ctx.beginPath();
         ctx.arc(0, 0, 14, 0, Math.PI * 2);
         ctx.fill();
 
-        // Плечи / наплечники
         ctx.fillStyle = '#0284c7';
         ctx.beginPath();
         ctx.arc(0, -11, 5, 0, Math.PI * 2);
         ctx.arc(0, 11, 5, 0, Math.PI * 2);
         ctx.fill();
 
-        // Отрисовка оружия и кистей рук в зависимости от типа
         if (subType === 'sword') {
-            // Клинок меча
             ctx.fillStyle = '#e2e8f0';
             ctx.beginPath();
             ctx.moveTo(14, -2.5);
@@ -1191,19 +1424,15 @@ class ExtractionRPG {
             ctx.lineTo(14, 2.5);
             ctx.closePath();
             ctx.fill();
-            // Гарда
             ctx.fillStyle = '#f59e0b';
             ctx.fillRect(13, -7, 3, 14);
-            // Правая рука на рукояти
             ctx.fillStyle = '#fde68a';
             ctx.beginPath();
             ctx.arc(12, 2, 4, 0, Math.PI * 2);
             ctx.fill();
         } else if (subType === 'axe') {
-            // Древко топора
             ctx.fillStyle = '#92400e';
             ctx.fillRect(10, -2, 28, 4);
-            // Лезвие секиры
             ctx.fillStyle = '#cbd5e1';
             ctx.beginPath();
             ctx.moveTo(28, -2);
@@ -1211,17 +1440,14 @@ class ExtractionRPG {
             ctx.lineTo(38, 2);
             ctx.closePath();
             ctx.fill();
-            // Две руки на древке
             ctx.fillStyle = '#fde68a';
             ctx.beginPath();
             ctx.arc(12, 3, 4, 0, Math.PI * 2);
             ctx.arc(20, -3, 4, 0, Math.PI * 2);
             ctx.fill();
         } else if (subType === 'spear') {
-            // Длинное древко копья
             ctx.fillStyle = '#78350f';
             ctx.fillRect(-6, -1.5, 52, 3);
-            // Наконечник пики
             ctx.fillStyle = '#e2e8f0';
             ctx.beginPath();
             ctx.moveTo(46, -4);
@@ -1229,20 +1455,17 @@ class ExtractionRPG {
             ctx.lineTo(46, 4);
             ctx.closePath();
             ctx.fill();
-            // Две руки
             ctx.fillStyle = '#fde68a';
             ctx.beginPath();
             ctx.arc(8, 4, 4, 0, Math.PI * 2);
             ctx.arc(22, -3, 4, 0, Math.PI * 2);
             ctx.fill();
         } else if (subType === 'bow') {
-            // Дуга лука
             ctx.strokeStyle = '#b45309';
             ctx.lineWidth = 3;
             ctx.beginPath();
             ctx.arc(12, 0, 16, -Math.PI * 0.45, Math.PI * 0.45);
             ctx.stroke();
-            // Тетива
             const pullBack = this.player.attackAnim > 0 ? 6 : 12;
             ctx.strokeStyle = '#e2e8f0';
             ctx.lineWidth = 1;
@@ -1251,31 +1474,26 @@ class ExtractionRPG {
             ctx.lineTo(pullBack, 0);
             ctx.lineTo(14, 15);
             ctx.stroke();
-            // Руки
             ctx.fillStyle = '#fde68a';
             ctx.beginPath();
             ctx.arc(26, 0, 3.8, 0, Math.PI * 2);
             ctx.arc(pullBack, 0, 3.8, 0, Math.PI * 2);
             ctx.fill();
         } else if (subType === 'crossbow') {
-            // Ложе арбалета
             ctx.fillStyle = '#78350f';
             ctx.fillRect(8, -3, 24, 6);
-            // Плечи арбалета
             ctx.strokeStyle = '#94a3b8';
             ctx.lineWidth = 3;
             ctx.beginPath();
             ctx.moveTo(28, -14);
             ctx.quadraticCurveTo(32, 0, 28, 14);
             ctx.stroke();
-            // Руки
             ctx.fillStyle = '#fde68a';
             ctx.beginPath();
             ctx.arc(12, 4, 4, 0, Math.PI * 2);
             ctx.arc(22, -4, 4, 0, Math.PI * 2);
             ctx.fill();
         } else {
-            // Кулаки (без оружия)
             const punch = this.player.attackAnim > 0 ? 8 : 0;
             ctx.fillStyle = '#fde68a';
             ctx.beginPath();
@@ -1286,6 +1504,7 @@ class ExtractionRPG {
 
         ctx.restore();
     }
+
     drawRaidInventory(theme) {
         const ctx = this.ctx;
         const cx = this.canvas.width / 2;
@@ -1308,11 +1527,11 @@ class ExtractionRPG {
         ctx.fillStyle = theme.text;
         ctx.font = 'bold 20px sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText('🎒 Рюкзак и снаряжение в рейде (Пауза)', cx, by + 32);
+        ctx.fillText('🎒 Рюкзак и снаряжение (наведите для осмотра модулей)', cx, by + 32);
 
         ctx.fillStyle = theme.subtext;
         ctx.font = '12px sans-serif';
-        ctx.fillText('ЛКМ — надеть / снять  |  ПКМ по рюкзаку — выбросить на землю  |  I / Tab — закрыть', cx, by + 54);
+        ctx.fillText('ЛКМ — надеть / снять  |  ПКМ по рюкзаку — выбросить  |  I / Esc — закрыть', cx, by + 54);
 
         const leftX = bx + 22;
         const topY = by + 76;
@@ -1342,8 +1561,8 @@ class ExtractionRPG {
             ctx.textBaseline = 'middle';
             if (item) {
                 ctx.fillStyle = item.color;
-                ctx.font = 'bold 13px sans-serif';
-                ctx.fillText(item.icon + ' ' + item.name + ' (+' + item.power + ')', leftX + 10, sy + 19);
+                ctx.font = 'bold 12px sans-serif';
+                ctx.fillText(item.icon + ' ' + item.name, leftX + 10, sy + 19);
                 ctx.fillStyle = theme.subtext;
                 ctx.font = '11px sans-serif';
                 ctx.fillText('Клик — убрать в рюкзак', leftX + 10, sy + 38);
@@ -1353,6 +1572,7 @@ class ExtractionRPG {
                     y: sy,
                     w: 230,
                     h: 54,
+                    item: item,
                     onClick: () => {
                         this.unequipInRaid(s.key);
                     }
@@ -1384,7 +1604,7 @@ class ExtractionRPG {
 
             if (item) {
                 ctx.fillStyle = item.color;
-                ctx.font = 'bold 12px sans-serif';
+                ctx.font = 'bold 11px sans-serif';
                 ctx.textAlign = 'left';
                 ctx.textBaseline = 'middle';
                 ctx.fillText(item.icon + ' ' + item.name, cxSlot + 8, cySlot + 18);
@@ -1399,6 +1619,7 @@ class ExtractionRPG {
                     y: cySlot,
                     w: cellW,
                     h: cellH,
+                    item: item,
                     onClick: () => {
                         this.equipFromBackpack(idx);
                     },
@@ -1426,237 +1647,11 @@ class ExtractionRPG {
             h: 38,
             onClick: () => {
                 this.isInventoryOpen = false;
+                this.hoveredItem = null;
             }
         });
-    }
 
-    drawRaid(theme, timestamp) {
-        const ctx = this.ctx;
-        const s = this.tileSize;
-        const cx = this.canvas.width / 2;
-        const cy = this.canvas.height / 2;
-        this.buttons = new Array();
-
-        const camX = this.player.x * s - cx;
-        const camY = this.player.y * s - cy;
-
-        // Травяной фон лесной пустоши
-        ctx.fillStyle = theme.isDark ? '#0f1d18' : '#1b2e25';
-        ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
-
-        const startCol = Math.floor(camX / s) - 1;
-        const endCol = startCol + this.viewCols + 2;
-        const startRow = Math.floor(camY / s) - 1;
-        const endRow = startRow + this.viewRows + 2;
-
-        for (let r = startRow; r <= endRow; r++) {
-            for (let c = startCol; c <= endCol; c++) {
-                const sx = Math.floor(c * s - camX);
-                const sy = Math.floor(r * s - camY);
-
-                ctx.strokeStyle = 'rgba(255, 255, 255, 0.03)';
-                ctx.lineWidth = 1;
-                ctx.strokeRect(sx, sy, s, s);
-
-                const obs = this.getObstacleType(c, r);
-                if (obs === 'tree') {
-                    this.drawTree(sx, sy, s);
-                } else if (obs === 'rock') {
-                    this.drawRock(sx, sy, s);
-                } else {
-                    const decor = this.getGroundDecor(c, r);
-                    if (decor === 'grass') {
-                        ctx.fillStyle = '#22543d';
-                        ctx.fillRect(sx + 10, sy + 16, 2, 6);
-                        ctx.fillRect(sx + 14, sy + 14, 2, 8);
-                    } else if (decor === 'pebble') {
-                        ctx.fillStyle = '#475569';
-                        ctx.beginPath();
-                        ctx.arc(sx + 22, sy + 24, 2.5, 0, Math.PI * 2);
-                        ctx.fill();
-                    }
-                }
-            }
-        }
-
-        if (this.portal) {
-            const px = this.portal.x * s - camX + s / 2;
-            const py = this.portal.y * s - camY + s / 2;
-            const pulse = 0.42 + Math.sin(timestamp * 0.01) * 0.06;
-
-            ctx.fillStyle = 'rgba(56, 189, 248, 0.25)';
-            ctx.beginPath();
-            ctx.arc(px, py, s * 0.9, 0, Math.PI * 2);
-            ctx.fill();
-
-            ctx.strokeStyle = '#38bdf8';
-            ctx.lineWidth = 3;
-            ctx.beginPath();
-            ctx.arc(px, py, s * pulse, 0, Math.PI * 2);
-            ctx.stroke();
-
-            if (this.extractProgress > 0) {
-                const ratio = Math.min(1, this.extractProgress / 3000);
-                ctx.fillStyle = '#0f172a';
-                ctx.fillRect(px - 30, py - 34, 60, 8);
-                ctx.fillStyle = '#4ade80';
-                ctx.fillRect(px - 30, py - 34, Math.floor(60 * ratio), 8);
-            }
-        }
-
-        for (let i = 0; i < this.lootDrops.length; i++) {
-            const drop = this.lootDrops[i];
-            const lx = drop.x * s - camX + s / 2;
-            const ly = drop.y * s - camY + s / 2;
-
-            if (drop.kind === 'gold') {
-                ctx.fillStyle = '#facc15';
-                ctx.beginPath();
-                ctx.arc(lx, ly, 7, 0, Math.PI * 2);
-                ctx.fill();
-            } else {
-                ctx.fillStyle = drop.item.color;
-                ctx.fillRect(lx - 9, ly - 9, 18, 18);
-                ctx.fillStyle = '#ffffff';
-                ctx.font = '12px sans-serif';
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                ctx.fillText(drop.item.icon, lx, ly);
-            }
-        }
-
-        // Летящие стрелы и болты
-        for (let i = 0; i < this.projectiles.length; i++) {
-            const p = this.projectiles[i];
-            const bx = p.x * s - camX + s / 2;
-            const by = p.y * s - camY + s / 2;
-
-            ctx.save();
-            ctx.translate(bx, by);
-            ctx.rotate(p.angle);
-            ctx.fillStyle = p.isCrossbow ? '#f59e0b' : '#e2e8f0';
-            ctx.fillRect(-10, -1.5, 20, 3);
-            ctx.fillStyle = '#ef4444';
-            ctx.fillRect(-11, -2.5, 4, 5);
-            ctx.restore();
-        }
-
-        for (let i = 0; i < this.enemies.length; i++) {
-            const en = this.enemies[i];
-            const ex = en.x * s - camX + s / 2;
-            const ey = en.y * s - camY + s / 2;
-
-            ctx.fillStyle = en.isElite ? '#a855f7' : '#ef4444';
-            ctx.beginPath();
-            ctx.arc(ex, ey, en.isElite ? 16 : 13, 0, Math.PI * 2);
-            ctx.fill();
-
-            const hpW = 28;
-            ctx.fillStyle = '#0f172a';
-            ctx.fillRect(ex - hpW / 2, ey - 22, hpW, 4);
-            ctx.fillStyle = '#f87171';
-            ctx.fillRect(ex - hpW / 2, ey - 22, Math.max(0, Math.floor(hpW * (en.hp / en.maxHp))), 4);
-        }
-
-        const px = cx + s / 2;
-        const py = cy + s / 2;
-        const halfArc = this.player.attackArc / 2;
-        const reachPx = this.player.attackReach * s;
-
-        if (this.player.isRanged) {
-            // Прицельная линия для лука и арбалета
-            ctx.save();
-            ctx.setLineDash([5, 5]);
-            ctx.strokeStyle = 'rgba(248, 250, 252, 0.25)';
-            ctx.lineWidth = 1.5;
-            ctx.beginPath();
-            ctx.moveTo(px + Math.cos(this.player.aimAngle) * 24, py + Math.sin(this.player.aimAngle) * 24);
-            ctx.lineTo(px + Math.cos(this.player.aimAngle) * reachPx, py + Math.sin(this.player.aimAngle) * reachPx);
-            ctx.stroke();
-            ctx.restore();
-        } else {
-            // Контур и вспышка конуса ближнего боя
-            ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
-            ctx.lineWidth = 1;
-            ctx.beginPath();
-            ctx.moveTo(px, py);
-            ctx.arc(px, py, reachPx, this.player.aimAngle - halfArc, this.player.aimAngle + halfArc);
-            ctx.closePath();
-            ctx.stroke();
-
-            if (this.player.attackAnim > 0) {
-                ctx.fillStyle = 'rgba(248, 250, 252, 0.32)';
-                ctx.strokeStyle = 'rgba(248, 250, 252, 0.85)';
-                ctx.lineWidth = 2;
-                ctx.beginPath();
-                ctx.moveTo(px, py);
-                ctx.arc(px, py, reachPx, this.player.attackAngle - halfArc, this.player.attackAngle + halfArc);
-                ctx.closePath();
-                ctx.fill();
-                ctx.stroke();
-            }
-        }
-
-        // Отрисовка игрока с руками и оружием
-        this.drawPlayerWithWeapon(px, py);
-
-        if (this.portal) {
-            const angle = Math.atan2(this.portal.y - this.player.y, this.portal.x - this.player.x);
-            const arrowX = px + Math.cos(angle) * 44;
-            const arrowY = py + Math.sin(angle) * 44;
-            ctx.fillStyle = '#38bdf8';
-            ctx.beginPath();
-            ctx.arc(arrowX, arrowY, 6, 0, Math.PI * 2);
-            ctx.fill();
-        }
-
-        ctx.textBaseline = 'alphabetic';
-
-        // HUD рейда
-        const zone = Math.floor(Math.hypot(this.player.x, this.player.y) / 14) + 1;
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
-        ctx.fillRect(16, 16, 420, 84);
-        ctx.fillStyle = '#334155';
-        ctx.fillRect(28, 28, 200, 16);
-        ctx.fillStyle = '#22c55e';
-        ctx.fillRect(28, 28, Math.max(0, Math.floor(200 * (this.player.hp / this.player.maxHp))), 16);
-        ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 12px sans-serif';
-        ctx.textAlign = 'left';
-        ctx.fillText('HP: ' + Math.max(0, this.player.hp) + '/' + this.player.maxHp + '  |  Урон: ' + this.player.dmg, 34, 40);
-        ctx.fillStyle = '#3b82f6';
-        ctx.fillRect(245, 25, 175, 22);
-        ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 11px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('🎒 Рюкзак [I]: ' + this.backpack.length + '/8', 332, 40);
-        this.buttons.push({
-            x: 245,
-            y: 25,
-            w: 175,
-            h: 22,
-            onClick: () => {
-                this.isInventoryOpen = !this.isInventoryOpen;
-            }
-        });
-        ctx.textAlign = 'left';
-        const potText = this.profile.equipped.potion ? ('Зелье [Q]: +' + this.profile.equipped.potion.power) : 'Зелья нет';
-        ctx.fillStyle = '#cbd5e1';
-        ctx.fillText('Зона: ' + zone + '  |  ' + potText, 28, 64);
-        if (this.portal) {
-            ctx.fillStyle = '#38bdf8';
-            ctx.fillText('🌀 ПОРТАЛ ОТКРЫТ! Идите по маячку (' + Math.ceil(this.portal.lifeTimer / 1000) + 'с)', 28, 84);
-        } else {
-            ctx.fillStyle = '#94a3b8';
-            ctx.fillText('До портала: ' + Math.ceil(this.portalTimer / 1000) + 'с  |  Esc — бросить всё и уйти', 28, 84);
-        }
-        if (this.isInventoryOpen) {
-            this.drawRaidInventory(theme);
-        }
-        if (this.isConfirmExitOpen) {
-            this.drawConfirmExitModal(theme);
-        }
-
+        this.drawItemTooltip();
     }
 
     drawConfirmExitModal(theme) {
@@ -1688,7 +1683,6 @@ class ExtractionRPG {
         ctx.fillText('Вы ещё не вышли через портал эвакуации.', cx, by + 78);
         ctx.fillText('Вся экипировка и рюкзак будут потеряны!', cx, by + 100);
 
-        // Кнопка: Остаться в рейде
         ctx.fillStyle = '#16a34a';
         ctx.fillRect(bx + 25, by + 138, 195, 44);
         ctx.fillStyle = '#ffffff';
@@ -1705,14 +1699,11 @@ class ExtractionRPG {
                 this.isConfirmExitOpen = false;
             }
         });
-
-        // Кнопка: Бросить лут и выйти
         ctx.fillStyle = '#dc2626';
         ctx.fillRect(bx + boxW - 220, by + 138, 195, 44);
         ctx.fillStyle = '#ffffff';
         ctx.fillText('Сдаться и выйти', bx + boxW - 122, by + 160);
         ctx.textBaseline = 'alphabetic';
-
         this.buttons.push({
             x: bx + boxW - 220,
             y: by + 138,
@@ -1724,7 +1715,214 @@ class ExtractionRPG {
             }
         });
     }
-
+    drawRaid(theme, timestamp) {
+        const ctx = this.ctx;
+        const s = this.tileSize;
+        const cx = this.canvas.width / 2;
+        const cy = this.canvas.height / 2;
+        this.buttons = new Array();
+        const camX = this.player.x * s - cx;
+        const camY = this.player.y * s - cy;
+        ctx.fillStyle = theme.isDark ? '#0f1d18' : '#1b2e25';
+        ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+        const startCol = Math.floor(camX / s) - 1;
+        const endCol = startCol + this.viewCols + 2;
+        const startRow = Math.floor(camY / s) - 1;
+        const endRow = startRow + this.viewRows + 2;
+        for (let r = startRow; r <= endRow; r++) {
+            for (let c = startCol; c <= endCol; c++) {
+                const sx = Math.floor(c * s - camX);
+                const sy = Math.floor(r * s - camY);
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.03)';
+                ctx.lineWidth = 1;
+                ctx.strokeRect(sx, sy, s, s);
+                const obs = this.getObstacleType(c, r);
+                if (obs === 'tree')
+                    this.drawTree(sx, sy, s);
+                else if (obs === 'rock')
+                    this.drawRock(sx, sy, s);
+                else {
+                    const decor = this.getGroundDecor(c, r);
+                    if (decor === 'grass') {
+                        ctx.fillStyle = '#22543d';
+                        ctx.fillRect(sx + 10, sy + 16, 2, 6);
+                        ctx.fillRect(sx + 14, sy + 14, 2, 8);
+                    } else if (decor === 'pebble') {
+                        ctx.fillStyle = '#475569';
+                        ctx.beginPath();
+                        ctx.arc(sx + 22, sy + 24, 2.5, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                }
+            }
+        }
+        if (this.portal) {
+            const px = this.portal.x * s - camX + s / 2;
+            const py = this.portal.y * s - camY + s / 2;
+            const pulse = 0.42 + Math.sin(timestamp * 0.01) * 0.06;
+            ctx.fillStyle = 'rgba(56, 189, 248, 0.25)';
+            ctx.beginPath();
+            ctx.arc(px, py, s * 0.9, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(px, py, s * pulse, 0, Math.PI * 2);
+            ctx.stroke();
+            if (this.extractProgress > 0) {
+                const ratio = Math.min(1, this.extractProgress / 3000);
+                ctx.fillStyle = '#0f172a';
+                ctx.fillRect(px - 30, py - 34, 60, 8);
+                ctx.fillStyle = '#4ade80';
+                ctx.fillRect(px - 30, py - 34, Math.floor(60 * ratio), 8);
+            }
+        }
+        for (let i = 0; i < this.lootDrops.length; i++) {
+            const drop = this.lootDrops[i];
+            const lx = drop.x * s - camX + s / 2;
+            const ly = drop.y * s - camY + s / 2;
+            if (drop.kind === 'gold') {
+                ctx.fillStyle = '#facc15';
+                ctx.beginPath();
+                ctx.arc(lx, ly, 7, 0, Math.PI * 2);
+                ctx.fill();
+            } else {
+                ctx.fillStyle = drop.item.color;
+                ctx.fillRect(lx - 9, ly - 9, 18, 18);
+                ctx.fillStyle = '#ffffff';
+                ctx.font = '12px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(drop.item.icon, lx, ly);
+            }
+        }
+        for (let i = 0; i < this.projectiles.length; i++) {
+            const p = this.projectiles[i];
+            const bx = p.x * s - camX + s / 2;
+            const by = p.y * s - camY + s / 2;
+            ctx.save();
+            ctx.translate(bx, by);
+            ctx.rotate(p.angle);
+            ctx.fillStyle = p.isCrossbow ? '#f59e0b' : '#e2e8f0';
+            ctx.fillRect(-10, -1.5, 20, 3);
+            ctx.fillStyle = '#ef4444';
+            ctx.fillRect(-11, -2.5, 4, 5);
+            ctx.restore();
+        }
+        for (let i = 0; i < this.enemies.length; i++) {
+            const en = this.enemies[i];
+            const ex = en.x * s - camX + s / 2;
+            const ey = en.y * s - camY + s / 2;
+            ctx.fillStyle = en.isElite ? '#a855f7' : '#ef4444';
+            ctx.beginPath();
+            ctx.arc(ex, ey, en.isElite ? 16 : 13, 0, Math.PI * 2);
+            ctx.fill();
+            const hpW = 28;
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(ex - hpW / 2, ey - 22, hpW, 4);
+            ctx.fillStyle = '#f87171';
+            ctx.fillRect(ex - hpW / 2, ey - 22, Math.max(0, Math.floor(hpW * (en.hp / en.maxHp))), 4);
+        }
+        const px = cx + s / 2;
+        const py = cy + s / 2;
+        const halfArc = this.player.attackArc / 2;
+        const reachPx = this.player.attackReach * s;
+        if (this.player.isRanged) {
+            ctx.save();
+            ctx.setLineDash(new Array(6, 6));
+            ctx.strokeStyle = 'rgba(248, 250, 252, 0.25)';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(px + Math.cos(this.player.aimAngle) * 24, py + Math.sin(this.player.aimAngle) * 24);
+            ctx.lineTo(px + Math.cos(this.player.aimAngle) * reachPx, py + Math.sin(this.player.aimAngle) * reachPx);
+            ctx.stroke();
+            ctx.restore();
+        } else {
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(px, py);
+            ctx.arc(px, py, reachPx, this.player.aimAngle - halfArc, this.player.aimAngle + halfArc);
+            ctx.closePath();
+            ctx.stroke();
+            if (this.player.attackAnim > 0) {
+                ctx.fillStyle = 'rgba(248, 250, 252, 0.32)';
+                ctx.strokeStyle = 'rgba(248, 250, 252, 0.85)';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(px, py);
+                ctx.arc(px, py, reachPx, this.player.attackAngle - halfArc, this.player.attackAngle + halfArc);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+            }
+        }
+        this.drawPlayerWithWeapon(px, py);
+        for (let i = 0; i < this.floatingTexts.length; i++) {
+            const ft = this.floatingTexts[i];
+            const fx = ft.x * s - camX + s / 2;
+            const fy = ft.y * s - camY + s / 2;
+            ctx.globalAlpha = Math.max(0, ft.life / 650);
+            ctx.fillStyle = ft.color;
+            ctx.font = ft.isCrit ? 'bold 17px sans-serif' : 'bold 13px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(ft.text, fx, fy);
+        }
+        ctx.globalAlpha = 1;
+        if (this.portal) {
+            const angle = Math.atan2(this.portal.y - this.player.y, this.portal.x - this.player.x);
+            const arrowX = px + Math.cos(angle) * 44;
+            const arrowY = py + Math.sin(angle) * 44;
+            ctx.fillStyle = '#38bdf8';
+            ctx.beginPath();
+            ctx.arc(arrowX, arrowY, 6, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.textBaseline = 'alphabetic';
+        const zone = Math.floor(Math.hypot(this.player.x, this.player.y) / 14) + 1;
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+        ctx.fillRect(16, 16, 440, 84);
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(28, 28, 200, 16);
+        ctx.fillStyle = '#22c55e';
+        ctx.fillRect(28, 28, Math.max(0, Math.floor(200 * (this.player.hp / this.player.maxHp))), 16);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 12px sans-serif';
+        ctx.textAlign = 'left';
+        const critHud = Math.round(this.player.critChance * 100);
+        ctx.fillText('HP: ' + Math.max(0, this.player.hp) + '/' + this.player.maxHp + ' | Ур: ' + this.player.dmg + ' | Крит: ' + critHud + '%', 34, 40);
+        ctx.fillStyle = '#3b82f6';
+        ctx.fillRect(265, 25, 175, 22);
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 11px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('🎒 Рюкзак [I]: ' + this.backpack.length + '/8', 352, 40);
+        this.buttons.push({
+            x: 265,
+            y: 25,
+            w: 175,
+            h: 22,
+            onClick: () => {
+                this.isInventoryOpen = !this.isInventoryOpen;
+                this.hoveredItem = null;
+            }
+        });
+        ctx.textAlign = 'left';
+        const potText = this.profile.equipped.potion ? ('Зелье [Q]: +' + this.profile.equipped.potion.power) : 'Зелья нет';
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillText('Зона: ' + zone + '  |  ' + potText, 28, 64);
+        if (this.portal) {
+            ctx.fillStyle = '#38bdf8';
+            ctx.fillText('🌀 ПОРТАЛ ОТКРЫТ! Идите по маячку (' + Math.ceil(this.portal.lifeTimer / 1000) + 'с)', 28, 84);
+        } else {
+            ctx.fillStyle = '#94a3b8';
+            ctx.fillText('До портала: ' + Math.ceil(this.portalTimer / 1000) + 'с  |  Esc — меню выхода', 28, 84);
+        }
+        if (this.isInventoryOpen)
+            this.drawRaidInventory(theme);
+        if (this.isConfirmExitOpen)
+            this.drawConfirmExitModal(theme);
+    }
     drawEndScreen(title, subtitle, color) {
         const ctx = this.ctx;
         const cx = this.canvas.width / 2;
@@ -1755,33 +1953,24 @@ class ExtractionRPG {
             }
         });
     }
-
     draw(theme, timestamp) {
         timestamp = timestamp || performance.now();
         if (!this.lastTime)
             this.lastTime = timestamp;
         const dt = Math.min(50, timestamp - this.lastTime);
         this.lastTime = timestamp;
-        if (this.state === 'lobby') {
+        if (this.state === 'lobby')
             this.drawLobby(theme);
-        } else if (this.state === 'raid') {
+        else if (this.state === 'raid') {
             this.updateRaid(dt);
-            if (this.state === 'raid') {
+            if (this.state === 'raid')
                 this.drawRaid(theme, timestamp);
-            }
         } else if (this.state === 'dead') {
             this.drawEndScreen('💀 Вы погибли в вылазке!', 'Всё надетое снаряжение и рюкзак потеряны.', '#f87171');
         } else if (this.state === 'extracted') {
             this.drawEndScreen('🌀 Успешная эвакуация!', 'Добыча перенесена в ваш схрон.', '#4ade80');
         }
     }
-
-    destroy() {
-        if (this.handleKeyUpBound) {
-            window.removeEventListener('keyup', this.handleKeyUpBound);
-        }
-    }
-
 }
 registerGame({
     id: 'extraction_rpg',
