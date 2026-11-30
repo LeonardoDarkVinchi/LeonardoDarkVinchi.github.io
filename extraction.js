@@ -284,6 +284,11 @@ class ExtractionRPG {
             this.createNewProfile();
         }
 
+        if (!Array.isArray(this.profile.backpack)) {
+            this.profile.backpack = new Array();
+        }
+
+        // Если игрок закрыл вкладку во время активного рейда — сгорают экипировка и рюкзак
         if (this.profile.inRaid) {
             this.profile.inRaid = false;
             this.profile.equipped = {
@@ -291,11 +296,14 @@ class ExtractionRPG {
                 armor: null,
                 potion: null
             };
+            this.profile.backpack = new Array();
             this.saveProfile();
             this.lostOnDisconnect = true;
         } else {
             this.lostOnDisconnect = false;
         }
+
+        this.backpack = this.profile.backpack;
     }
 
     createNewProfile() {
@@ -307,12 +315,14 @@ class ExtractionRPG {
                 this.generateItem('weapon', 'common', 0),
                 this.generateItem('armor', 'common', 0),
                 this.generateItem('potion', 'common', 0)),
+            backpack: new Array(),
             equipped: {
                 weapon: null,
                 armor: null,
                 potion: null
             }
         };
+        this.backpack = this.profile.backpack;
         this.saveProfile();
     }
 
@@ -469,6 +479,7 @@ class ExtractionRPG {
 
     startRaid() {
         this.profile.inRaid = true;
+        this.backpack = this.profile.backpack;
         this.saveProfile();
         this.isInventoryOpen = false;
         this.isConfirmExitOpen = false;
@@ -497,7 +508,6 @@ class ExtractionRPG {
         this.recalcPlayerStats();
         this.player.hp = this.player.maxHp;
 
-        this.backpack = new Array();
         this.enemies = new Array();
         this.projectiles = new Array();
         this.lootDrops = new Array();
@@ -521,18 +531,10 @@ class ExtractionRPG {
     completeExtraction() {
         this.profile.inRaid = false;
         this.profile.extractions++;
+        this.profile.backpack = this.backpack;
         this.isInventoryOpen = false;
         this.isConfirmExitOpen = false;
 
-        for (let i = 0; i < this.backpack.length; i++) {
-            if (this.profile.stash.length < 18) {
-                this.profile.stash.push(this.backpack[i]);
-            } else {
-                this.profile.gold += this.backpack[i].price;
-            }
-        }
-
-        this.backpack = new Array();
         this.saveProfile();
         this.state = 'extracted';
         if (typeof Sound !== 'undefined')
@@ -546,7 +548,8 @@ class ExtractionRPG {
             armor: null,
             potion: null
         };
-        this.backpack = new Array();
+        this.profile.backpack = new Array();
+        this.backpack = this.profile.backpack;
         this.isInventoryOpen = false;
         this.isConfirmExitOpen = false;
         this.saveProfile();
@@ -929,7 +932,267 @@ class ExtractionRPG {
             }
         }
     }
+
+    initCamp() {
+        this.campCols = 15;
+        this.campRows = 11;
+        this.campPlayer = {
+            x: 7,
+            y: 6,
+            speed: 4.6,
+            aimAngle: -Math.PI / 2,
+            attackCooldown: 0,
+            attackAnim: 0,
+            attackAngle: 0
+        };
+
+        // Интерактивные объекты лагеря
+        this.campStations = new Array({
+            id: 'stash',
+            x: 3,
+            y: 5,
+            icon: '📦',
+            label: 'Сундук-схрон',
+            color: '#f59e0b'
+        }, {
+            id: 'merchant',
+            x: 11,
+            y: 5,
+            icon: '⚖️',
+            label: 'Торговец (60💰)',
+            color: '#10b981'
+        }, {
+            id: 'portal',
+            x: 7,
+            y: 2,
+            icon: '🌀',
+            label: 'В вылазку!',
+            color: '#38bdf8'
+        });
+
+        this.campDummy = {
+            x: 7,
+            y: 8,
+            hitAnim: 0
+        };
+        this.campFloats = new Array();
+        this.campProjectiles = new Array();
+        this.campModal = null; // null | 'stash' | 'merchant'
+    }
+
+    getCampObstacle(gx, gy) {
+        if (gx <= 0 || gx >= this.campCols - 1 || gy <= 0 || gy >= this.campRows - 1)
+            return 'fence';
+        if (gx === 7 && gy === 5)
+            return 'campfire';
+        if (gx === 3 && gy === 5)
+            return 'station';
+        if (gx === 11 && gy === 5)
+            return 'station';
+        if (gx === 7 && gy === 8)
+            return 'dummy';
+        return null;
+    }
+
+    canMoveInCamp(fx, fy) {
+        const r = 0.32;
+        const minX = Math.floor(fx + 0.5 - r);
+        const maxX = Math.floor(fx + 0.5 + r);
+        const minY = Math.floor(fy + 0.5 - r);
+        const maxY = Math.floor(fy + 0.5 + r);
+
+        for (let y = minY; y <= maxY; y++) {
+            for (let x = minX; x <= maxX; x++) {
+                if (this.getCampObstacle(x, y) !== null)
+                    return false;
+            }
+        }
+        return true;
+    }
+
+    getNearestCampStation() {
+        if (!this.campPlayer)
+            return null;
+        let best = null;
+        let minDist = 2.1;
+        for (let i = 0; i < this.campStations.length; i++) {
+            const st = this.campStations[i];
+            const d = Math.hypot(st.x - this.campPlayer.x, st.y - this.campPlayer.y);
+            if (d <= minDist) {
+                minDist = d;
+                best = st;
+            }
+        }
+        return best;
+    }
+
+    interactWithStation(station) {
+        if (!station)
+            return;
+        if (typeof Sound !== 'undefined')
+            Sound.play('click');
+        if (station.id === 'stash') {
+            this.campModal = 'stash';
+            this.hoveredItem = null;
+        } else if (station.id === 'merchant') {
+            this.campModal = 'merchant';
+            this.hoveredItem = null;
+        } else if (station.id === 'portal') {
+            this.campModal = null;
+            this.startRaid();
+        }
+    }
+
+    campAttack() {
+        const p = this.campPlayer;
+        if (!p || p.attackCooldown > 0 || this.campModal)
+            return;
+
+        const w = this.profile.equipped.weapon;
+        const cd = w ? w.cd : 350;
+        const isRanged = w ? Boolean(w.isRanged) : false;
+        const reach = w ? w.reach : 1.5;
+        const arc = w ? (w.arc || 1.6) : 1.4;
+        const dmg = w ? w.power : 5;
+        const crit = w ? (w.crit || 0.05) : 0.05;
+
+        p.attackCooldown = cd;
+        p.attackAnim = 180;
+        p.attackAngle = p.aimAngle;
+
+        if (isRanged) {
+            if (typeof Sound !== 'undefined')
+                Sound.play('flag');
+            this.campProjectiles.push({
+                x: p.x + Math.cos(p.aimAngle) * 0.45,
+                y: p.y + Math.sin(p.aimAngle) * 0.45,
+                vx: Math.cos(p.aimAngle) * (w.projSpeed || 14),
+                vy: Math.sin(p.aimAngle) * (w.projSpeed || 14),
+                angle: p.aimAngle,
+                dmg: dmg,
+                crit: crit,
+                lifeDist: reach
+            });
+            return;
+        }
+
+        if (typeof Sound !== 'undefined')
+            Sound.play('open');
+        const dx = this.campDummy.x - p.x;
+        const dy = this.campDummy.y - p.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist <= reach + 0.4) {
+            const diff = this.normalizeAngleDiff(Math.atan2(dy, dx), p.attackAngle);
+            if (diff <= arc / 2 || dist < 0.8) {
+                const isCrit = Math.random() < crit;
+                const val = isCrit ? Math.round(dmg * 1.8) : dmg;
+                this.campDummy.hitAnim = 180;
+                this.campFloats.push({
+                    x: this.campDummy.x,
+                    y: this.campDummy.y - 0.5,
+                    text: isCrit ? (val + '!') : String(val),
+                    color: isCrit ? '#facc15' : '#ffffff',
+                    isCrit: isCrit,
+                    life: 650
+                });
+            }
+        }
+    }
+
+    updateCamp(dt) {
+        if (!this.campPlayer)
+            this.initCamp();
+        const dtSec = dt / 1000;
+        const p = this.campPlayer;
+
+        const s = this.tileSize;
+        const offX = Math.floor((this.canvas.width - this.campCols * s) / 2);
+        const offY = Math.floor((this.canvas.height - this.campRows * s) / 2) + 15;
+        const pxScreen = offX + p.x * s + s / 2;
+        const pyScreen = offY + p.y * s + s / 2;
+        p.aimAngle = Math.atan2(this.mousePos.y - pyScreen, this.mousePos.x - pxScreen);
+
+        if (p.attackCooldown > 0)
+            p.attackCooldown = Math.max(0, p.attackCooldown - dt);
+        if (p.attackAnim > 0)
+            p.attackAnim = Math.max(0, p.attackAnim - dt);
+        if (this.campDummy.hitAnim > 0)
+            this.campDummy.hitAnim = Math.max(0, this.campDummy.hitAnim - dt);
+
+        for (let i = this.campFloats.length - 1; i >= 0; i--) {
+            this.campFloats[i].y -= 1.2 * dtSec;
+            this.campFloats[i].life -= dt;
+            if (this.campFloats[i].life <= 0)
+                this.campFloats.splice(i, 1);
+        }
+
+        for (let i = this.campProjectiles.length - 1; i >= 0; i--) {
+            const pr = this.campProjectiles[i];
+            pr.x += pr.vx * dtSec;
+            pr.y += pr.vy * dtSec;
+            pr.lifeDist -= Math.hypot(pr.vx * dtSec, pr.vy * dtSec);
+
+            const gx = Math.round(pr.x);
+            const gy = Math.round(pr.y);
+            if (pr.lifeDist <= 0 || gx <= 0 || gx >= this.campCols - 1 || gy <= 0 || gy >= this.campRows - 1) {
+                this.campProjectiles.splice(i, 1);
+                continue;
+            }
+
+            if (Math.hypot(pr.x - this.campDummy.x, pr.y - this.campDummy.y) < 0.6) {
+                const isCrit = Math.random() < pr.crit;
+                const val = isCrit ? Math.round(pr.dmg * 1.8) : pr.dmg;
+                this.campDummy.hitAnim = 180;
+                this.campFloats.push({
+                    x: this.campDummy.x,
+                    y: this.campDummy.y - 0.5,
+                    text: isCrit ? (val + '!') : String(val),
+                    color: isCrit ? '#facc15' : '#ffffff',
+                    isCrit: isCrit,
+                    life: 650
+                });
+                this.campProjectiles.splice(i, 1);
+            }
+        }
+
+        if (this.campModal)
+            return;
+
+        let dx = 0;
+        let dy = 0;
+        if (this.keys['arrowleft'] || this.keys['a'] || this.keys['ф'])
+            dx -= 1;
+        if (this.keys['arrowright'] || this.keys['d'] || this.keys['в'])
+            dx += 1;
+        if (this.keys['arrowup'] || this.keys['w'] || this.keys['ц'])
+            dy -= 1;
+        if (this.keys['arrowdown'] || this.keys['s'] || this.keys['ы'])
+            dy += 1;
+
+        if (dx !== 0 || dy !== 0) {
+            const len = Math.hypot(dx, dy);
+            dx /= len;
+            dy /= len;
+            const step = p.speed * dtSec;
+            if (this.canMoveInCamp(p.x + dx * step, p.y))
+                p.x += dx * step;
+            if (this.canMoveInCamp(p.x, p.y + dy * step))
+                p.y += dy * step;
+        }
+    }
+
     handleEscape() {
+        if (this.state === 'lobby') {
+            if (this.campModal) {
+                this.campModal = null;
+                this.hoveredItem = null;
+                if (typeof Sound !== 'undefined')
+                    Sound.play('click');
+                return true;
+            }
+            return false;
+        }
+
         if (this.state === 'raid') {
             if (this.isInventoryOpen) {
                 this.isInventoryOpen = false;
@@ -970,6 +1233,31 @@ class ExtractionRPG {
         const k = key.toLowerCase();
         this.keys[k] = true;
 
+        if (this.state === 'lobby') {
+            if (k === 'i' || k === 'ш' || k === 'tab') {
+                this.campModal = this.campModal === 'stash' ? null : 'stash';
+                this.hoveredItem = null;
+                if (typeof Sound !== 'undefined')
+                    Sound.play('click');
+                return;
+            }
+            if (k === 'e' || k === 'у' || k === 'f' || k === 'а') {
+                if (this.campModal) {
+                    this.campModal = null;
+                    this.hoveredItem = null;
+                } else {
+                    const st = this.getNearestCampStation();
+                    if (st)
+                        this.interactWithStation(st);
+                }
+                return;
+            }
+            if (k === ' ' && !this.campModal) {
+                this.campAttack();
+            }
+            return;
+        }
+
         if (this.state === 'raid') {
             if (k === 'i' || k === 'ш' || k === 'tab') {
                 if (!this.isConfirmExitOpen) {
@@ -988,8 +1276,10 @@ class ExtractionRPG {
             else if (k === 'q' || k === 'e' || k === 'й' || k === 'у' || k === '1')
                 this.usePotion();
         } else if (this.state === 'dead' || this.state === 'extracted') {
-            if (k === ' ' || k === 'enter')
+            if (k === ' ' || k === 'enter') {
+                this.initCamp();
                 this.state = 'lobby';
+            }
         }
     }
 
@@ -1011,7 +1301,9 @@ class ExtractionRPG {
             }
         }
 
-        if (this.state === 'raid' && !this.isInventoryOpen && !this.isConfirmExitOpen) {
+        if (this.state === 'lobby' && !this.campModal) {
+            this.campAttack();
+        } else if (this.state === 'raid' && !this.isInventoryOpen && !this.isConfirmExitOpen) {
             this.playerAttack();
         }
     }
@@ -1030,50 +1322,59 @@ class ExtractionRPG {
         }
     }
 
-    equipFromStash(index) {
+    moveStashToBackpack(index) {
         const item = this.profile.stash[index];
+        if (!item || this.profile.backpack.length >= 8)
+            return;
+        this.profile.backpack.push(item);
+        this.profile.stash.splice(index, 1);
+        this.saveProfile();
+    }
+
+    moveBackpackToStash(index) {
+        const item = this.profile.backpack[index];
+        if (!item || this.profile.stash.length >= 18)
+            return;
+        this.profile.stash.push(item);
+        this.profile.backpack.splice(index, 1);
+        this.saveProfile();
+    }
+
+    equipFromBackpack(index) {
+        const item = this.profile.backpack[index];
         if (!item)
             return;
         const slot = item.type;
         const prev = this.profile.equipped[slot];
         this.profile.equipped[slot] = item;
-        this.profile.stash.splice(index, 1);
+        this.profile.backpack.splice(index, 1);
         if (prev)
-            this.profile.stash.push(prev);
+            this.profile.backpack.push(prev);
+        this.recalcPlayerStats();
         this.saveProfile();
     }
 
     unequipSlot(slot) {
         const item = this.profile.equipped[slot];
-        if (!item || this.profile.stash.length >= 18)
-            return;
-        this.profile.stash.push(item);
-        this.profile.equipped[slot] = null;
-        this.saveProfile();
-    }
-
-    equipFromBackpack(index) {
-        const item = this.backpack[index];
         if (!item)
             return;
-        const slot = item.type;
-        const prev = this.profile.equipped[slot];
-        this.profile.equipped[slot] = item;
-        this.backpack.splice(index, 1);
-        if (prev)
-            this.backpack.push(prev);
+
+        if (this.profile.backpack.length < 8) {
+            this.profile.backpack.push(item);
+            this.profile.equipped[slot] = null;
+        } else if (this.state === 'lobby' && this.profile.stash.length < 18) {
+            this.profile.stash.push(item);
+            this.profile.equipped[slot] = null;
+        } else {
+            return;
+        }
+
         this.recalcPlayerStats();
         this.saveProfile();
     }
 
     unequipInRaid(slot) {
-        const item = this.profile.equipped[slot];
-        if (!item || this.backpack.length >= 8)
-            return;
-        this.backpack.push(item);
-        this.profile.equipped[slot] = null;
-        this.recalcPlayerStats();
-        this.saveProfile();
+        this.unequipSlot(slot);
     }
 
     dropFromBackpack(index) {
@@ -1098,7 +1399,6 @@ class ExtractionRPG {
         if (typeof Sound !== 'undefined')
             Sound.play('win');
     }
-
     drawItemTooltip() {
         const item = this.hoveredItem;
         if (!item)
@@ -1164,34 +1464,50 @@ class ExtractionRPG {
         }
     }
 
-    drawLobby(theme) {
+    drawCampModal(theme) {
+        if (!this.campModal)
+            return;
         const ctx = this.ctx;
         const cx = this.canvas.width / 2;
-        this.buttons = new Array();
+        const cy = this.canvas.height / 2;
+
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.82)';
+        ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+
+        const boxW = Math.min(860, this.canvas.width - 30);
+        const boxH = 475;
+        const bx = cx - boxW / 2;
+        const by = cy - boxH / 2;
+
+        ctx.fillStyle = theme.cardBg;
+        ctx.fillRect(bx, by, boxW, boxH);
+        ctx.strokeStyle = this.campModal === 'merchant' ? '#10b981' : '#f59e0b';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(bx, by, boxW, boxH);
 
         ctx.fillStyle = theme.text;
-        ctx.font = 'bold 30px sans-serif';
+        ctx.font = 'bold 20px sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText('⚔️ Лагерь искателя', cx, 65);
+        const title = this.campModal === 'merchant' ? '⚖️ Лавка торговца, Рюкзак и Схрон' : '📦 Личный сундук-схрон и Сборы в рейд';
+        ctx.fillText(title, cx, by + 30);
 
-        ctx.fillStyle = '#f59e0b';
-        ctx.font = 'bold 17px sans-serif';
-        ctx.fillText('💰 Золото: ' + this.profile.gold + '   |   🌀 Успешных выходов: ' + this.profile.extractions, cx, 96);
+        ctx.fillStyle = theme.subtext;
+        ctx.font = '12px sans-serif';
+        ctx.fillText(
+            'Рюкзак: ЛКМ надеть / ПКМ в сундук  |  Сундук: ЛКМ в рюкзак / ПКМ продать  |  E / Esc — закрыть',
+            cx,
+            by + 52);
 
-        if (this.lostOnDisconnect) {
-            ctx.fillStyle = '#ef4444';
-            ctx.font = 'bold 14px sans-serif';
-            ctx.fillText('⚠️ Вы покинули прошлый рейд без портала — экипировка утеряна!', cx, 122);
-        }
+        const topY = by + 84;
+        const col1X = bx + 18;
+        const col2X = bx + 252;
+        const col3X = bx + 506;
 
-        const panelTop = 145;
-        const leftX = cx - 340;
-        const rightX = cx - 40;
-
+        // --- 1. Левая колонка: Экипировка на герое ---
         ctx.fillStyle = theme.text;
-        ctx.font = 'bold 18px sans-serif';
+        ctx.font = 'bold 14px sans-serif';
         ctx.textAlign = 'left';
-        ctx.fillText('Снаряжение (наведите для осмотра)', leftX, panelTop);
+        ctx.fillText('🛡️ На герое (риск)', col1X, topY - 10);
 
         const slots = new Array({
             key: 'weapon',
@@ -1201,37 +1517,35 @@ class ExtractionRPG {
             label: 'Броня'
         }, {
             key: 'potion',
-            label: 'Зелье (Q/E)'
+            label: 'Зелье (Q)'
         });
 
         for (let i = 0; i < slots.length; i++) {
             const s = slots[i];
-            const sy = panelTop + 18 + i * 68;
+            const sy = topY + i * 64;
             const item = this.profile.equipped[s.key];
 
-            ctx.fillStyle = theme.cardBg;
-            ctx.fillRect(leftX, sy, 270, 56);
+            ctx.fillStyle = theme.bg;
+            ctx.fillRect(col1X, sy, 216, 54);
             ctx.strokeStyle = item ? item.color : theme.border;
-            ctx.lineWidth = 2;
-            ctx.strokeRect(leftX, sy, 270, 56);
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(col1X, sy, 216, 54);
 
+            ctx.textAlign = 'left';
             ctx.textBaseline = 'middle';
             if (item) {
                 ctx.fillStyle = item.color;
-                ctx.font = 'bold 14px sans-serif';
-                ctx.fillText(item.icon + ' ' + item.name, leftX + 12, sy + 19);
+                ctx.font = 'bold 12px sans-serif';
+                ctx.fillText(item.icon + ' ' + item.name, col1X + 8, sy + 18);
                 ctx.fillStyle = theme.subtext;
                 ctx.font = '11px sans-serif';
-                const subText = item.type === 'weapon'
-                     ? ('Урон: ' + item.power + ' | Скор: ' + (item.aps || 2.5) + '/с | Крит: ' + Math.round((item.crit || 0) * 100) + '%')
-                     : ('Бонус: +' + item.power + ' HP (клик — снять)');
-                ctx.fillText(subText, leftX + 12, sy + 39);
+                ctx.fillText('Клик — снять в рюкзак', col1X + 8, sy + 37);
 
                 this.buttons.push({
-                    x: leftX,
+                    x: col1X,
                     y: sy,
-                    w: 270,
-                    h: 56,
+                    w: 216,
+                    h: 54,
                     item: item,
                     onClick: () => {
                         this.unequipSlot(s.key);
@@ -1239,72 +1553,129 @@ class ExtractionRPG {
                 });
             } else {
                 ctx.fillStyle = theme.subtext;
-                ctx.font = '14px sans-serif';
-                ctx.fillText(s.label + ': Пусто', leftX + 12, sy + 28);
+                ctx.font = '13px sans-serif';
+                ctx.fillText(s.label + ': Пусто', col1X + 10, sy + 27);
             }
-            ctx.textBaseline = 'alphabetic';
         }
 
-        const crateY = panelTop + 232;
+        const crateY = topY + 204;
         const canBuy = this.profile.gold >= 60 && this.profile.stash.length < 18;
         ctx.fillStyle = canBuy ? '#d97706' : theme.secBtnBg;
-        ctx.fillRect(leftX, crateY, 270, 44);
+        ctx.fillRect(col1X, crateY, 216, 46);
         ctx.fillStyle = canBuy ? '#ffffff' : theme.subtext;
-        ctx.font = 'bold 14px sans-serif';
+        ctx.font = 'bold 13px sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('📦 Купить сундук (60 золота)', leftX + 135, crateY + 22);
-        ctx.textBaseline = 'alphabetic';
+        ctx.fillText('🎁 Ящик лута (60💰)', col1X + 108, crateY + 23);
 
         if (canBuy) {
             this.buttons.push({
-                x: leftX,
+                x: col1X,
                 y: crateY,
-                w: 270,
-                h: 44,
+                w: 216,
+                h: 46,
                 onClick: () => {
                     this.buyCrate();
                 }
             });
         }
 
-        ctx.fillStyle = theme.text;
-        ctx.font = 'bold 18px sans-serif';
+        // --- 2. Центральная колонка: Походный рюкзак (8 ячеек, 2x4) ---
+        ctx.fillStyle = '#38bdf8';
+        ctx.font = 'bold 14px sans-serif';
         ctx.textAlign = 'left';
-        ctx.fillText('Схрон (' + this.profile.stash.length + '/18) — ЛКМ надеть | ПКМ продать', rightX, panelTop);
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText('🎒 Рюкзак в рейд (' + this.profile.backpack.length + '/8)', col2X, topY - 10);
 
-        const cols = 3;
-        const boxW = 122;
-        const boxH = 52;
-        const gap = 8;
-        for (let i = 0; i < 18; i++) {
-            const col = i % cols;
-            const row = Math.floor(i / cols);
-            const bx = rightX + col * (boxW + gap);
-            const by = panelTop + 18 + row * (boxH + gap);
-            const item = this.profile.stash[i];
-            ctx.fillStyle = theme.cardBg;
-            ctx.fillRect(bx, by, boxW, boxH);
+        const bpW = 114;
+        const bpH = 54;
+        const bpGap = 8;
+
+        for (let i = 0; i < 8; i++) {
+            const col = i % 2;
+            const row = Math.floor(i / 2);
+            const sx = col2X + col * (bpW + bpGap);
+            const sy = topY + row * (bpH + bpGap);
+            const item = this.profile.backpack[i];
+
+            ctx.fillStyle = theme.bg;
+            ctx.fillRect(sx, sy, bpW, bpH);
             ctx.strokeStyle = item ? item.color : theme.border;
             ctx.lineWidth = item ? 1.5 : 1;
-            ctx.strokeRect(bx, by, boxW, boxH);
+            ctx.strokeRect(sx, sy, bpW, bpH);
+
             if (item) {
                 ctx.fillStyle = item.color;
                 ctx.font = 'bold 11px sans-serif';
                 ctx.textAlign = 'left';
-                ctx.fillText(item.icon + ' ' + item.name, bx + 6, by + 18);
+                ctx.textBaseline = 'middle';
+                ctx.fillText(item.icon + ' ' + item.name, sx + 6, sy + 17);
+
                 ctx.fillStyle = theme.subtext;
-                ctx.font = '11px sans-serif';
-                ctx.fillText('+' + item.power + ' | ' + item.price + '💰', bx + 6, by + 38);
+                ctx.font = '10px sans-serif';
+                ctx.fillText('+' + item.power + ' (' + item.rarityName + ')', sx + 6, sy + 37);
+
                 const idx = i;
                 this.buttons.push({
-                    x: bx,
-                    y: by,
-                    w: boxW,
-                    h: boxH,
+                    x: sx,
+                    y: sy,
+                    w: bpW,
+                    h: bpH,
                     item: item,
                     onClick: () => {
-                        this.equipFromStash(idx);
+                        this.equipFromBackpack(idx);
+                    },
+                    onRightClick: () => {
+                        this.moveBackpackToStash(idx);
+                    }
+                });
+            }
+        }
+
+        // --- 3. Правая колонка: Безопасный Сундук-схрон (18 ячеек, 3x6) ---
+        ctx.fillStyle = '#f59e0b';
+        ctx.font = 'bold 14px sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'alphabetic';
+        ctx.fillText('📦 Сундук-схрон (' + this.profile.stash.length + '/18)', col3X, topY - 10);
+
+        const stW = 108;
+        const stH = 46;
+        const stGap = 6;
+
+        for (let i = 0; i < 18; i++) {
+            const col = i % 3;
+            const row = Math.floor(i / 3);
+            const sx = col3X + col * (stW + stGap);
+            const sy = topY + row * (stH + stGap);
+            const item = this.profile.stash[i];
+
+            ctx.fillStyle = theme.bg;
+            ctx.fillRect(sx, sy, stW, stH);
+            ctx.strokeStyle = item ? item.color : theme.border;
+            ctx.lineWidth = item ? 1.5 : 1;
+            ctx.strokeRect(sx, sy, stW, stH);
+
+            if (item) {
+                ctx.fillStyle = item.color;
+                ctx.font = 'bold 10px sans-serif';
+                ctx.textAlign = 'left';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(item.icon + ' ' + item.name, sx + 5, sy + 15);
+
+                ctx.fillStyle = theme.subtext;
+                ctx.font = '10px sans-serif';
+                ctx.fillText('+' + item.power + ' | ' + item.price + '💰', sx + 5, sy + 32);
+
+                const idx = i;
+                this.buttons.push({
+                    x: sx,
+                    y: sy,
+                    w: stW,
+                    h: stH,
+                    item: item,
+                    onClick: () => {
+                        this.moveStashToBackpack(idx);
                     },
                     onRightClick: () => {
                         this.profile.gold += item.price;
@@ -1314,26 +1685,232 @@ class ExtractionRPG {
                 });
             }
         }
-        const startY = panelTop + 390;
-        ctx.fillStyle = '#16a34a';
-        ctx.fillRect(cx - 140, startY, 280, 52);
+
+        // Кнопка закрытия строго ниже всех сеток (by + 422, нижний край ячеек ~ by + 390)
+        const closeY = by + boxH - 52;
+        ctx.fillStyle = '#3b82f6';
+        ctx.fillRect(cx - 110, closeY, 220, 36);
         ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 19px sans-serif';
+        ctx.font = 'bold 14px sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('⚔️ ОТПРАВИТЬСЯ В ВЫЛАЗКУ', cx, startY + 26);
+        ctx.fillText('Закрыть [E / Esc]', cx, closeY + 18);
         ctx.textBaseline = 'alphabetic';
+
         this.buttons.push({
-            x: cx - 140,
-            y: startY,
-            w: 280,
-            h: 52,
+            x: cx - 110,
+            y: closeY,
+            w: 220,
+            h: 36,
             onClick: () => {
-                this.startRaid();
+                this.campModal = null;
+                this.hoveredItem = null;
             }
         });
+
         this.drawItemTooltip();
     }
+
+    drawLobby(theme, timestamp) {
+        if (!this.campPlayer)
+            this.initCamp();
+        const ctx = this.ctx;
+        const s = this.tileSize;
+        this.buttons = new Array();
+
+        const mapW = this.campCols * s;
+        const mapH = this.campRows * s;
+        const offX = Math.floor((this.canvas.width - mapW) / 2);
+        const offY = Math.floor((this.canvas.height - mapH) / 2) + 15;
+
+        // Фон земли лагеря
+        ctx.fillStyle = theme.isDark ? '#13221c' : '#1e352b';
+        ctx.fillRect(offX, offY, mapW, mapH);
+
+        // Отрисовка клеток, частокола, костра и чучела
+        for (let r = 0; r < this.campRows; r++) {
+            for (let c = 0; c < this.campCols; c++) {
+                const x = offX + c * s;
+                const y = offY + r * s;
+
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
+                ctx.lineWidth = 1;
+                ctx.strokeRect(x, y, s, s);
+
+                const obs = this.getCampObstacle(c, r);
+                if (obs === 'fence') {
+                    ctx.fillStyle = '#78350f';
+                    ctx.fillRect(x + 3, y + 3, s - 6, s - 6);
+                    ctx.fillStyle = '#92400e';
+                    ctx.beginPath();
+                    ctx.arc(x + s / 2, y + s / 2, s * 0.34, 0, Math.PI * 2);
+                    ctx.fill();
+                } else if (obs === 'campfire') {
+                    // Костёр в центре лагеря
+                    const flicker = Math.sin(timestamp * 0.015) * 3;
+                    ctx.fillStyle = 'rgba(249, 115, 22, 0.22)';
+                    ctx.beginPath();
+                    ctx.arc(x + s / 2, y + s / 2, s * 0.85 + flicker, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#78350f';
+                    ctx.fillRect(x + 8, y + s / 2 - 3, s - 16, 6);
+                    ctx.fillRect(x + s / 2 - 3, y + 8, 6, s - 16);
+
+                    ctx.fillStyle = '#f97316';
+                    ctx.beginPath();
+                    ctx.arc(x + s / 2, y + s / 2, 10 + flicker * 0.4, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    ctx.fillStyle = '#fef08a';
+                    ctx.beginPath();
+                    ctx.arc(x + s / 2, y + s / 2, 5, 0, Math.PI * 2);
+                    ctx.fill();
+                } else if (obs === 'dummy') {
+                    // Тренировочное чучело снизу
+                    const shake = this.campDummy.hitAnim > 0 ? Math.sin(timestamp * 0.08) * 4 : 0;
+                    ctx.fillStyle = '#b45309';
+                    ctx.fillRect(x + s / 2 - 3 + shake, y + 6, 6, s - 10);
+                    ctx.fillRect(x + 6 + shake, y + 16, s - 12, 5);
+                    ctx.fillStyle = '#fde68a';
+                    ctx.beginPath();
+                    ctx.arc(x + s / 2 + shake, y + 12, 8, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+        }
+
+        // Отрисовка интерактивных станций (Сундук, Торговец, Портал)
+        const nearest = this.getNearestCampStation();
+        for (let i = 0; i < this.campStations.length; i++) {
+            const st = this.campStations[i];
+            const sx = offX + st.x * s;
+            const sy = offY + st.y * s;
+            const isNear = nearest && nearest.id === st.id;
+
+            ctx.fillStyle = isNear ? 'rgba(255, 255, 255, 0.16)' : 'rgba(15, 23, 42, 0.55)';
+            ctx.fillRect(sx + 2, sy + 2, s - 4, s - 4);
+            ctx.strokeStyle = isNear ? '#ffffff' : st.color;
+            ctx.lineWidth = isNear ? 2.5 : 1.5;
+            ctx.strokeRect(sx + 2, sy + 2, s - 4, s - 4);
+
+            ctx.font = '22px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(st.icon, sx + s / 2, sy + s / 2);
+
+            // Подпись над объектом
+            ctx.fillStyle = isNear ? '#ffffff' : st.color;
+            ctx.font = 'bold 11px sans-serif';
+            ctx.fillText(st.label, sx + s / 2, sy - 10);
+
+            // Клик по объекту (если герой рядом — сразу открывает)
+            const stationRef = st;
+            this.buttons.push({
+                x: sx,
+                y: sy,
+                w: s,
+                h: s,
+                onClick: () => {
+                    const dist = Math.hypot(stationRef.x - this.campPlayer.x, stationRef.y - this.campPlayer.y);
+                    if (dist <= 2.4)
+                        this.interactWithStation(stationRef);
+                }
+            });
+        }
+
+        // Стрелы/болты на тренировочном полигоне лагеря
+        for (let i = 0; i < this.campProjectiles.length; i++) {
+            const pr = this.campProjectiles[i];
+            const bx = offX + pr.x * s + s / 2;
+            const by = offY + pr.y * s + s / 2;
+            ctx.save();
+            ctx.translate(bx, by);
+            ctx.rotate(pr.angle);
+            ctx.fillStyle = '#e2e8f0';
+            ctx.fillRect(-10, -1.5, 20, 3);
+            ctx.restore();
+        }
+
+        // Отрисовка героя в лагере с надетым оружием
+        const p = this.campPlayer;
+        const savedPlayer = this.player;
+        const w = this.profile.equipped.weapon;
+        this.player = {
+            aimAngle: p.aimAngle,
+            attackAnim: p.attackAnim,
+            attackAngle: p.attackAngle,
+            attackArc: w ? (w.arc || 1.75) : 1.4,
+            isRanged: w ? Boolean(w.isRanged) : false
+        };
+        this.drawPlayerWithWeapon(offX + p.x * s + s / 2, offY + p.y * s + s / 2);
+        this.player = savedPlayer;
+
+        // Вылетающие цифры урона на чучеле
+        for (let i = 0; i < this.campFloats.length; i++) {
+            const ft = this.campFloats[i];
+            const fx = offX + ft.x * s + s / 2;
+            const fy = offY + ft.y * s + s / 2;
+            ctx.globalAlpha = Math.max(0, ft.life / 650);
+            ctx.fillStyle = ft.color;
+            ctx.font = ft.isCrit ? 'bold 17px sans-serif' : 'bold 13px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(ft.text, fx, fy);
+        }
+        ctx.globalAlpha = 1;
+        ctx.textBaseline = 'alphabetic';
+
+        // Подсказка взаимодействия [E] при подходе к сундуку/торговцу/порталу
+        if (nearest && !this.campModal) {
+            const hintY = offY + mapH + 26;
+            ctx.fillStyle = '#38bdf8';
+            ctx.font = 'bold 15px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('Нажмите [E] или кликните: ' + nearest.label, this.canvas.width / 2, hintY);
+        }
+
+        // Верхняя панель статуса лагеря
+        ctx.fillStyle = theme.text;
+        ctx.font = 'bold 18px sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText(
+            '🏕️ Лагерь  |  💰 ' + this.profile.gold + '  |  🌀 Выходов: ' + this.profile.extractions,
+            offX,
+            offY - 14);
+
+        // Быстрая кнопка открытия сундука в HUD лагеря
+        ctx.fillStyle = '#f59e0b';
+        ctx.fillRect(offX + mapW - 150, offY - 34, 150, 26);
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 12px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('📦 Сундук [I]', offX + mapW - 75, offY - 21);
+        ctx.textBaseline = 'alphabetic';
+
+        this.buttons.push({
+            x: offX + mapW - 150,
+            y: offY - 34,
+            w: 150,
+            h: 26,
+            onClick: () => {
+                this.campModal = this.campModal === 'stash' ? null : 'stash';
+                this.hoveredItem = null;
+            }
+        });
+
+        if (this.lostOnDisconnect) {
+            ctx.fillStyle = '#ef4444';
+            ctx.font = 'bold 13px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('⚠️ Прошлый рейд был прерван без портала — снаряжение утеряно!', this.canvas.width / 2, offY - 42);
+        }
+
+        if (this.campModal) {
+            this.drawCampModal(theme);
+        }
+    }
+
     drawTree(sx, sy, s) {
         const ctx = this.ctx;
         const cx = sx + s / 2;
@@ -1721,21 +2298,27 @@ class ExtractionRPG {
         const cx = this.canvas.width / 2;
         const cy = this.canvas.height / 2;
         this.buttons = new Array();
+
         const camX = this.player.x * s - cx;
         const camY = this.player.y * s - cy;
+
         ctx.fillStyle = theme.isDark ? '#0f1d18' : '#1b2e25';
         ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+
         const startCol = Math.floor(camX / s) - 1;
         const endCol = startCol + this.viewCols + 2;
         const startRow = Math.floor(camY / s) - 1;
         const endRow = startRow + this.viewRows + 2;
+
         for (let r = startRow; r <= endRow; r++) {
             for (let c = startCol; c <= endCol; c++) {
                 const sx = Math.floor(c * s - camX);
                 const sy = Math.floor(r * s - camY);
+
                 ctx.strokeStyle = 'rgba(255, 255, 255, 0.03)';
                 ctx.lineWidth = 1;
                 ctx.strokeRect(sx, sy, s, s);
+
                 const obs = this.getObstacleType(c, r);
                 if (obs === 'tree')
                     this.drawTree(sx, sy, s);
@@ -1756,19 +2339,23 @@ class ExtractionRPG {
                 }
             }
         }
+
         if (this.portal) {
             const px = this.portal.x * s - camX + s / 2;
             const py = this.portal.y * s - camY + s / 2;
             const pulse = 0.42 + Math.sin(timestamp * 0.01) * 0.06;
+
             ctx.fillStyle = 'rgba(56, 189, 248, 0.25)';
             ctx.beginPath();
             ctx.arc(px, py, s * 0.9, 0, Math.PI * 2);
             ctx.fill();
+
             ctx.strokeStyle = '#38bdf8';
             ctx.lineWidth = 3;
             ctx.beginPath();
             ctx.arc(px, py, s * pulse, 0, Math.PI * 2);
             ctx.stroke();
+
             if (this.extractProgress > 0) {
                 const ratio = Math.min(1, this.extractProgress / 3000);
                 ctx.fillStyle = '#0f172a';
@@ -1777,10 +2364,12 @@ class ExtractionRPG {
                 ctx.fillRect(px - 30, py - 34, Math.floor(60 * ratio), 8);
             }
         }
+
         for (let i = 0; i < this.lootDrops.length; i++) {
             const drop = this.lootDrops[i];
             const lx = drop.x * s - camX + s / 2;
             const ly = drop.y * s - camY + s / 2;
+
             if (drop.kind === 'gold') {
                 ctx.fillStyle = '#facc15';
                 ctx.beginPath();
@@ -1796,10 +2385,12 @@ class ExtractionRPG {
                 ctx.fillText(drop.item.icon, lx, ly);
             }
         }
+
         for (let i = 0; i < this.projectiles.length; i++) {
             const p = this.projectiles[i];
             const bx = p.x * s - camX + s / 2;
             const by = p.y * s - camY + s / 2;
+
             ctx.save();
             ctx.translate(bx, by);
             ctx.rotate(p.angle);
@@ -1809,24 +2400,29 @@ class ExtractionRPG {
             ctx.fillRect(-11, -2.5, 4, 5);
             ctx.restore();
         }
+
         for (let i = 0; i < this.enemies.length; i++) {
             const en = this.enemies[i];
             const ex = en.x * s - camX + s / 2;
             const ey = en.y * s - camY + s / 2;
+
             ctx.fillStyle = en.isElite ? '#a855f7' : '#ef4444';
             ctx.beginPath();
             ctx.arc(ex, ey, en.isElite ? 16 : 13, 0, Math.PI * 2);
             ctx.fill();
+
             const hpW = 28;
             ctx.fillStyle = '#0f172a';
             ctx.fillRect(ex - hpW / 2, ey - 22, hpW, 4);
             ctx.fillStyle = '#f87171';
             ctx.fillRect(ex - hpW / 2, ey - 22, Math.max(0, Math.floor(hpW * (en.hp / en.maxHp))), 4);
         }
+
         const px = cx + s / 2;
         const py = cy + s / 2;
         const halfArc = this.player.attackArc / 2;
         const reachPx = this.player.attackReach * s;
+
         if (this.player.isRanged) {
             ctx.save();
             ctx.setLineDash(new Array(6, 6));
@@ -1845,6 +2441,7 @@ class ExtractionRPG {
             ctx.arc(px, py, reachPx, this.player.aimAngle - halfArc, this.player.aimAngle + halfArc);
             ctx.closePath();
             ctx.stroke();
+
             if (this.player.attackAnim > 0) {
                 ctx.fillStyle = 'rgba(248, 250, 252, 0.32)';
                 ctx.strokeStyle = 'rgba(248, 250, 252, 0.85)';
@@ -1857,7 +2454,9 @@ class ExtractionRPG {
                 ctx.stroke();
             }
         }
+
         this.drawPlayerWithWeapon(px, py);
+
         for (let i = 0; i < this.floatingTexts.length; i++) {
             const ft = this.floatingTexts[i];
             const fx = ft.x * s - camX + s / 2;
@@ -1869,6 +2468,7 @@ class ExtractionRPG {
             ctx.fillText(ft.text, fx, fy);
         }
         ctx.globalAlpha = 1;
+
         if (this.portal) {
             const angle = Math.atan2(this.portal.y - this.player.y, this.portal.x - this.player.x);
             const arrowX = px + Math.cos(angle) * 44;
@@ -1878,25 +2478,31 @@ class ExtractionRPG {
             ctx.arc(arrowX, arrowY, 6, 0, Math.PI * 2);
             ctx.fill();
         }
+
         ctx.textBaseline = 'alphabetic';
+
         const zone = Math.floor(Math.hypot(this.player.x, this.player.y) / 14) + 1;
         ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
         ctx.fillRect(16, 16, 440, 84);
+
         ctx.fillStyle = '#334155';
         ctx.fillRect(28, 28, 200, 16);
         ctx.fillStyle = '#22c55e';
         ctx.fillRect(28, 28, Math.max(0, Math.floor(200 * (this.player.hp / this.player.maxHp))), 16);
+
         ctx.fillStyle = '#ffffff';
         ctx.font = 'bold 12px sans-serif';
         ctx.textAlign = 'left';
         const critHud = Math.round(this.player.critChance * 100);
         ctx.fillText('HP: ' + Math.max(0, this.player.hp) + '/' + this.player.maxHp + ' | Ур: ' + this.player.dmg + ' | Крит: ' + critHud + '%', 34, 40);
+
         ctx.fillStyle = '#3b82f6';
         ctx.fillRect(265, 25, 175, 22);
         ctx.fillStyle = '#ffffff';
         ctx.font = 'bold 11px sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText('🎒 Рюкзак [I]: ' + this.backpack.length + '/8', 352, 40);
+
         this.buttons.push({
             x: 265,
             y: 25,
@@ -1907,10 +2513,12 @@ class ExtractionRPG {
                 this.hoveredItem = null;
             }
         });
+
         ctx.textAlign = 'left';
         const potText = this.profile.equipped.potion ? ('Зелье [Q]: +' + this.profile.equipped.potion.power) : 'Зелья нет';
         ctx.fillStyle = '#cbd5e1';
         ctx.fillText('Зона: ' + zone + '  |  ' + potText, 28, 64);
+
         if (this.portal) {
             ctx.fillStyle = '#38bdf8';
             ctx.fillText('🌀 ПОРТАЛ ОТКРЫТ! Идите по маячку (' + Math.ceil(this.portal.lifeTimer / 1000) + 'с)', 28, 84);
@@ -1918,23 +2526,28 @@ class ExtractionRPG {
             ctx.fillStyle = '#94a3b8';
             ctx.fillText('До портала: ' + Math.ceil(this.portalTimer / 1000) + 'с  |  Esc — меню выхода', 28, 84);
         }
+
         if (this.isInventoryOpen)
             this.drawRaidInventory(theme);
         if (this.isConfirmExitOpen)
             this.drawConfirmExitModal(theme);
     }
+
     drawEndScreen(title, subtitle, color) {
         const ctx = this.ctx;
         const cx = this.canvas.width / 2;
         const cy = this.canvas.height / 2;
         this.buttons = new Array();
+
         ctx.fillStyle = color;
         ctx.font = 'bold 34px sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText(title, cx, cy - 40);
+
         ctx.fillStyle = '#cbd5e1';
         ctx.font = '17px sans-serif';
         ctx.fillText(subtitle, cx, cy + 5);
+
         ctx.fillStyle = '#3b82f6';
         ctx.fillRect(cx - 120, cy + 45, 240, 48);
         ctx.fillStyle = '#ffffff';
@@ -1942,6 +2555,7 @@ class ExtractionRPG {
         ctx.textBaseline = 'middle';
         ctx.fillText('Вернуться в лагерь', cx, cy + 69);
         ctx.textBaseline = 'alphabetic';
+
         this.buttons.push({
             x: cx - 120,
             y: cy + 45,
@@ -1949,22 +2563,27 @@ class ExtractionRPG {
             h: 48,
             onClick: () => {
                 this.lostOnDisconnect = false;
+                this.initCamp();
                 this.state = 'lobby';
             }
         });
     }
+
     draw(theme, timestamp) {
         timestamp = timestamp || performance.now();
         if (!this.lastTime)
             this.lastTime = timestamp;
         const dt = Math.min(50, timestamp - this.lastTime);
         this.lastTime = timestamp;
-        if (this.state === 'lobby')
-            this.drawLobby(theme);
-        else if (this.state === 'raid') {
+
+        if (this.state === 'lobby') {
+            this.updateCamp(dt);
+            this.drawLobby(theme, timestamp);
+        } else if (this.state === 'raid') {
             this.updateRaid(dt);
-            if (this.state === 'raid')
+            if (this.state === 'raid') {
                 this.drawRaid(theme, timestamp);
+            }
         } else if (this.state === 'dead') {
             this.drawEndScreen('💀 Вы погибли в вылазке!', 'Всё надетое снаряжение и рюкзак потеряны.', '#f87171');
         } else if (this.state === 'extracted') {
@@ -1972,6 +2591,7 @@ class ExtractionRPG {
         }
     }
 }
+
 registerGame({
     id: 'extraction_rpg',
     title: '⚔️ Extraction RPG',
