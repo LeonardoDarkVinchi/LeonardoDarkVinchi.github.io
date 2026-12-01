@@ -30,7 +30,10 @@ window.ExtractionWorld = {
             attackAnim: 0,
             attackAngle: 0,
             aimAngle: spawnAtGate ? game.player.aimAngle : -Math.PI / 2,
-            invulnTimer: 0
+            invulnTimer: 0,
+            poisonTimer: 0,
+            poisonTick: 0,
+            poisonDmg: 0
         };
         game.recalcPlayerStats();
         game.player.hp = game.player.maxHp;
@@ -429,21 +432,42 @@ window.ExtractionWorld = {
                 for (let s = 0; s < effects.length; s++) {
                     const ef = effects[s];
                     if (Math.random() < ef.chance) {
+                        const mult = window.ExtractionEnemies.getStatusMultiplier(en, ef.key);
+
+                        // Если у класса существа полный иммунитет (0) — показываем уведомление
+                        if (mult <= 0) {
+                            game.floatingTexts.push({
+                                x: en.x + (Math.random() - 0.5) * 0.4,
+                                y: en.y - 0.85,
+                                text: '🛡️ Иммунитет (' + ef.name + ')',
+                                color: '#94a3b8',
+                                isCrit: false,
+                                life: 650
+                            });
+                            continue;
+                        }
+
+                        const baseTickDmg = Math.max(2, Math.round(baseDamage * (ef.dpsMult || 0)));
+                        const finalTickDmg = ef.dpsMult ? Math.max(1, Math.round(baseTickDmg * mult)) : 0;
+                        const finalDuration = ef.key === 'freeze' ? Math.round(ef.duration * mult) : ef.duration;
+
                         en.statuses[ef.key] = {
                             key: ef.key,
                             icon: ef.icon,
                             color: ef.color,
-                            timer: ef.duration,
+                            timer: finalDuration,
                             tickTimer: 1000,
-                            tickDmg: Math.max(2, Math.round(baseDamage * (ef.dpsMult || 0))),
+                            tickDmg: finalTickDmg,
                             slow: ef.slow || 1
                         };
+
+                        const vulnTag = mult > 1.1 ? ' (Уязв.!)' : (mult < 0.9 ? ' (Сопр.)' : '');
                         game.floatingTexts.push({
                             x: en.x + (Math.random() - 0.5) * 0.4,
                             y: en.y - 0.85,
-                            text: ef.icon + ' ' + ef.name,
+                            text: ef.icon + ' ' + ef.name + vulnTag,
                             color: ef.color,
-                            isCrit: false,
+                            isCrit: mult > 1.1,
                             life: 700
                         });
                     }
@@ -555,6 +579,26 @@ window.ExtractionWorld = {
             p.attackAnim = Math.max(0, p.attackAnim - dt);
         if (p.invulnTimer > 0)
             p.invulnTimer = Math.max(0, p.invulnTimer - dt);
+        if (p.poisonTimer > 0) {
+            p.poisonTimer -= dt;
+            p.poisonTick -= dt;
+            if (p.poisonTick <= 0) {
+                p.poisonTick += 1000;
+                p.hp -= p.poisonDmg;
+                game.floatingTexts.push({
+                    x: p.x,
+                    y: p.y - 0.5,
+                    text: '🧪' + p.poisonDmg,
+                    color: '#22c55e',
+                    isCrit: false,
+                    life: 550
+                });
+                if (p.hp <= 0) {
+                    game.failRaid();
+                    return;
+                }
+            }
+        }
         if (game.dummy.hitAnim > 0)
             game.dummy.hitAnim = Math.max(0, game.dummy.hitAnim - dt);
         // Обновление статусов на чучеле
@@ -715,6 +759,19 @@ window.ExtractionWorld = {
                     }
                 }
                 game.enemyProjectiles.splice(i, 1);
+            }
+            if (ep.isVenom) {
+                p.poisonTimer = 3000;
+                p.poisonTick = 1000;
+                p.poisonDmg = Math.max(2, Math.round(ep.dmg * 0.35));
+                game.floatingTexts.push({
+                    x: p.x,
+                    y: p.y - 0.8,
+                    text: '🧪 Отравление!',
+                    color: '#22c55e',
+                    isCrit: false,
+                    life: 700
+                });
             }
         }
         while (game.enemies.length < 11) {

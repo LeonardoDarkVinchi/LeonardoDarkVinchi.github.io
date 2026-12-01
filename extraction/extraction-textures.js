@@ -338,6 +338,72 @@ window.ExtractionTextures = {
                 ctx.beginPath();
                 ctx.arc(cx + 9, cy, 11, -Math.PI * 0.45, Math.PI * 0.45);
                 ctx.stroke();
+            } else if (typeId === 'wolf') {
+                // Лютоволк (вид сверху): вытянутая серая спина с загривком, уши и клыки
+                ctx.fillStyle = isFrozen ? '#0284c7' : (isElite ? '#1e293b' : '#475569');
+                ctx.beginPath();
+                ctx.ellipse(cx - 2, cy, 14, 9, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = isFrozen ? '#38bdf8' : (isElite ? '#334155' : '#64748b');
+                ctx.beginPath();
+                ctx.arc(cx + 9, cy, 7, 0, Math.PI * 2);
+                ctx.fill();
+                // Вытянутая морда и уши
+                ctx.beginPath();
+                ctx.moveTo(cx + 12, cy - 4);
+                ctx.lineTo(cx + 21, cy);
+                ctx.lineTo(cx + 12, cy + 4);
+                ctx.fill();
+                ctx.fillStyle = '#ef4444';
+                ctx.fillRect(cx + 11, cy - 3, 2, 2);
+                ctx.fillRect(cx + 11, cy + 1, 2, 2);
+            } else if (typeId === 'spider') {
+                // Ядовитый паук (вид сверху): 8 лап, брюшко с красными песочными часами
+                ctx.strokeStyle = isFrozen ? '#38bdf8' : '#052e16';
+                ctx.lineWidth = 2.5;
+                for (let side = -1; side <= 1; side += 2) {
+                    for (let leg = 0; leg < 4; leg++) {
+                        const ox = cx - 6 + leg * 5;
+                        ctx.beginPath();
+                        ctx.moveTo(ox, cy);
+                        ctx.lineTo(ox + (leg - 1.5) * 3, cy + side * 16);
+                        ctx.lineTo(ox + (leg - 1.5) * 5, cy + side * 21);
+                        ctx.stroke();
+                    }
+                }
+                ctx.fillStyle = isFrozen ? '#0284c7' : (isElite ? '#581c87' : '#14532d');
+                ctx.beginPath();
+                ctx.ellipse(cx - 5, cy, 10, 8, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = isElite ? '#f43f5e' : '#22c55e';
+                ctx.beginPath();
+                ctx.arc(cx - 5, cy, 3.5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#1e293b';
+                ctx.beginPath();
+                ctx.arc(cx + 6, cy, 5, 0, Math.PI * 2);
+                ctx.fill();
+            } else if (typeId === 'ent') {
+                // Лесной Энт (вид сверху): массивный ствол с ветвями-руками и мхом
+                ctx.strokeStyle = isFrozen ? '#38bdf8' : '#451a03';
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.moveTo(cx, cy - 12);
+                ctx.lineTo(cx + 14, cy - 19);
+                ctx.moveTo(cx, cy + 12);
+                ctx.lineTo(cx + 14, cy + 19);
+                ctx.stroke();
+
+                ctx.fillStyle = isFrozen ? '#0284c7' : '#5c280a';
+                ctx.beginPath();
+                ctx.arc(cx, cy, 15, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = isFrozen ? '#bae6fd' : (isElite ? '#eab308' : '#15803d');
+                ctx.beginPath();
+                ctx.arc(cx - 3, cy - 4, 9, 0, Math.PI * 2);
+                ctx.arc(cx + 3, cy + 4, 8, 0, Math.PI * 2);
+                ctx.fill();
             } else {
                 // Гоблин в кожаной жилетке с ушами и зазубренным ножом
                 ctx.fillStyle = isFrozen ? '#0284c7' : '#78350f';
@@ -494,10 +560,12 @@ window.ExtractionTextures = {
     },
 
     // Схематичные фронтальные силуэты (для режима Текстуры: ВЫКЛ в 3D)
+    // Схематичные фронтальные силуэты (для режима Текстуры: ВЫКЛ в 3D)
     getFrontSchemaSprite: function (typeId, isElite, isFrozen) {
         const key = 'front_schema_' + typeId + '_' + (isElite ? 'e' : 'n') + '_' + (isFrozen ? 'f' : '0');
         return this.get(key, 64, function (ctx, size) {
             const cx = size / 2;
+
             ctx.fillStyle = 'rgba(2, 6, 23, 0.4)';
             ctx.beginPath();
             ctx.ellipse(cx, size - 5, 18, 5, 0, 0, Math.PI * 2);
@@ -525,6 +593,7 @@ window.ExtractionTextures = {
                 ctx.beginPath();
                 ctx.arc(cx, 28, 5, 0, Math.PI * 2);
                 ctx.fill();
+
             } else if (typeId === 'skeleton') {
                 ctx.fillStyle = isFrozen ? '#0284c7' : (isElite ? '#1e3a8a' : '#334155');
                 ctx.beginPath();
@@ -542,7 +611,85 @@ window.ExtractionTextures = {
                 ctx.beginPath();
                 ctx.arc(cx + 10, 32, 14, -Math.PI * 0.45, Math.PI * 0.45);
                 ctx.stroke();
+
+            } else if (typeId === 'wolf') {
+                // Схематичный силуэт лютоволка
+                const fur = isFrozen ? '#38bdf8' : (isElite ? '#1e293b' : '#475569');
+                ctx.fillStyle = fur;
+                ctx.fillRect(cx - 11, 36, 5, 20);
+                ctx.fillRect(cx + 6, 36, 5, 20);
+                ctx.beginPath();
+                ctx.ellipse(cx, 36, 13, 10, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.beginPath();
+                ctx.arc(cx, 25, 9, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.beginPath();
+                ctx.moveTo(cx - 8, 19);
+                ctx.lineTo(cx - 10, 10);
+                ctx.lineTo(cx - 3, 17);
+                ctx.moveTo(cx + 8, 19);
+                ctx.lineTo(cx + 10, 10);
+                ctx.lineTo(cx + 3, 17);
+                ctx.fill();
+
+                ctx.fillStyle = '#facc15';
+                ctx.fillRect(cx - 4, 22, 2, 2);
+                ctx.fillRect(cx + 2, 22, 2, 2);
+
+            } else if (typeId === 'spider') {
+                // Схематичный силуэт ядовитого паука
+                ctx.strokeStyle = isFrozen ? '#38bdf8' : '#052e16';
+                ctx.lineWidth = 2.5;
+                for (let side = -1; side <= 1; side += 2) {
+                    for (let l = 0; l < 4; l++) {
+                        const lift = l * 3;
+                        ctx.beginPath();
+                        ctx.moveTo(cx + side * 6, 38 - lift * 0.3);
+                        ctx.lineTo(cx + side * (18 + l * 3), 28 - lift);
+                        ctx.lineTo(cx + side * (24 + l * 2), 56);
+                        ctx.stroke();
+                    }
+                }
+                ctx.fillStyle = isFrozen ? '#0284c7' : (isElite ? '#581c87' : '#14532d');
+                ctx.beginPath();
+                ctx.ellipse(cx, 38, 12, 9, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#22c55e';
+                ctx.fillRect(cx - 4, 34, 2, 2);
+                ctx.fillRect(cx + 2, 34, 2, 2);
+
+            } else if (typeId === 'ent') {
+                // Схематичный силуэт лесного энта
+                ctx.fillStyle = isFrozen ? '#0284c7' : '#5c280a';
+                ctx.fillRect(cx - 14, 42, 9, 17);
+                ctx.fillRect(cx + 5, 42, 9, 17);
+                ctx.beginPath();
+                ctx.moveTo(cx - 16, 18);
+                ctx.lineTo(cx + 16, 18);
+                ctx.lineTo(cx + 14, 45);
+                ctx.lineTo(cx - 14, 45);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.fillRect(cx - 24, 20, 8, 26);
+                ctx.fillRect(cx + 16, 20, 8, 26);
+
+                ctx.fillStyle = isFrozen ? '#bae6fd' : (isElite ? '#eab308' : '#15803d');
+                ctx.beginPath();
+                ctx.arc(cx, 14, 15, 0, Math.PI * 2);
+                ctx.arc(cx - 12, 18, 10, 0, Math.PI * 2);
+                ctx.arc(cx + 12, 18, 10, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = isElite ? '#fef08a' : '#4ade80';
+                ctx.fillRect(cx - 6, 24, 3, 3);
+                ctx.fillRect(cx + 3, 24, 3, 3);
+
             } else {
+                // Гоблин
                 ctx.fillStyle = '#451a03';
                 ctx.fillRect(cx - 8, 44, 6, 14);
                 ctx.fillRect(cx + 2, 44, 6, 14);
@@ -715,6 +862,100 @@ window.ExtractionTextures = {
                 ctx.lineTo(cx + 8, 46);
                 ctx.lineTo(cx + 15, 68);
                 ctx.stroke();
+            } else if (typeId === 'wolf') {
+                // Лютоволк (3D спереди): оскаленная пасть, острые уши и лапы
+                const fur = isFrozen ? '#38bdf8' : (isElite ? '#1e293b' : '#475569');
+                ctx.fillStyle = fur;
+                ctx.fillRect(cx - 16, 54, 7, 30);
+                ctx.fillRect(cx + 9, 54, 7, 30);
+                ctx.beginPath();
+                ctx.ellipse(cx, 54, 18, 14, 0, 0, Math.PI * 2);
+                ctx.fill();
+                // Голова и уши
+                ctx.beginPath();
+                ctx.arc(cx, 38, 13, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.beginPath();
+                ctx.moveTo(cx - 11, 30);
+                ctx.lineTo(cx - 14, 16);
+                ctx.lineTo(cx - 4, 27);
+                ctx.moveTo(cx + 11, 30);
+                ctx.lineTo(cx + 14, 16);
+                ctx.lineTo(cx + 4, 27);
+                ctx.fill();
+                // Пасть и красные глаза
+                ctx.fillStyle = '#991b1b';
+                ctx.fillRect(cx - 6, 42, 12, 6);
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(cx - 5, 42, 2, 3);
+                ctx.fillRect(cx + 3, 42, 2, 3);
+                ctx.fillStyle = '#facc15';
+                ctx.fillRect(cx - 6, 33, 3, 3);
+                ctx.fillRect(cx + 3, 33, 3, 3);
+            } else if (typeId === 'spider') {
+                // Ядовитый паук (3D спереди): 8 суставчатых лап, 4 светящихся глаза и хелицеры
+                ctx.strokeStyle = isFrozen ? '#38bdf8' : '#052e16';
+                ctx.lineWidth = 4;
+                for (let side = -1; side <= 1; side += 2) {
+                    for (let l = 0; l < 4; l++) {
+                        const lift = l * 5;
+                        ctx.beginPath();
+                        ctx.moveTo(cx + side * 10, 56 - lift * 0.4);
+                        ctx.lineTo(cx + side * (28 + l * 4), 42 - lift);
+                        ctx.lineTo(cx + side * (36 + l * 3), 84);
+                        ctx.stroke();
+                    }
+                }
+                ctx.fillStyle = isFrozen ? '#0284c7' : (isElite ? '#581c87' : '#14532d');
+                ctx.beginPath();
+                ctx.ellipse(cx, 56, 18, 14, 0, 0, Math.PI * 2);
+                ctx.fill();
+                // Светящиеся глаза и ядовитые жвалы
+                ctx.fillStyle = '#22c55e';
+                ctx.fillRect(cx - 7, 50, 3, 3);
+                ctx.fillRect(cx - 2, 49, 3, 3);
+                ctx.fillRect(cx + 1, 49, 3, 3);
+                ctx.fillRect(cx + 6, 50, 3, 3);
+                ctx.fillStyle = '#86efac';
+                ctx.beginPath();
+                ctx.moveTo(cx - 5, 62);
+                ctx.lineTo(cx - 3, 72);
+                ctx.lineTo(cx - 1, 62);
+                ctx.moveTo(cx + 1, 62);
+                ctx.lineTo(cx + 3, 72);
+                ctx.lineTo(cx + 5, 62);
+                ctx.fill();
+            } else if (typeId === 'ent') {
+                // Лесной Энт (3D спереди): могучий древесный великан с корнями, ветвями и светящимися глазами
+                const bark = isFrozen ? '#0284c7' : '#5c280a';
+                ctx.fillStyle = bark;
+                ctx.strokeStyle = '#291003';
+                ctx.lineWidth = 2;
+                // Корни-ноги и ствол-торс
+                ctx.fillRect(cx - 20, 62, 14, 26);
+                ctx.fillRect(cx + 6, 62, 14, 26);
+                ctx.beginPath();
+                ctx.moveTo(cx - 24, 24);
+                ctx.lineTo(cx + 24, 24);
+                ctx.lineTo(cx + 20, 66);
+                ctx.lineTo(cx - 20, 66);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+                // Ветви-руки
+                ctx.fillRect(cx - 36, 26, 12, 42);
+                ctx.fillRect(cx + 24, 26, 12, 42);
+                // Шапка листвы на голове
+                ctx.fillStyle = isFrozen ? '#bae6fd' : (isElite ? '#eab308' : '#15803d');
+                ctx.beginPath();
+                ctx.arc(cx, 18, 22, 0, Math.PI * 2);
+                ctx.arc(cx - 18, 24, 14, 0, Math.PI * 2);
+                ctx.arc(cx + 18, 24, 14, 0, Math.PI * 2);
+                ctx.fill();
+                // Светящиеся глаза в коре
+                ctx.fillStyle = isElite ? '#fef08a' : '#4ade80';
+                ctx.fillRect(cx - 9, 34, 5, 4);
+                ctx.fillRect(cx + 4, 34, 5, 4);
 
             } else {
                 // ГОБЛИН-РАЗБОЙНИК: мускулистые плечи, кожаный доспех с заклёпками, оскал, зазубренный тесак

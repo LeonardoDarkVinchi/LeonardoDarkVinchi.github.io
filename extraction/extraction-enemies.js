@@ -1,9 +1,61 @@
 window.ExtractionEnemies = {
-    // Словарь архетипов обычных монстров
+    classes: {
+        humanoid: {
+            id: 'humanoid',
+            name: 'Гуманоид',
+            statusMults: {
+                bleed: 1.0,
+                poison: 1.0,
+                freeze: 1.0,
+                burn: 1.25
+            }
+        },
+        beast: {
+            id: 'beast',
+            name: 'Зверь',
+            statusMults: {
+                bleed: 1.3,
+                poison: 1.0,
+                freeze: 1.1,
+                burn: 1.25
+            }
+        },
+        undead: {
+            id: 'undead',
+            name: 'Нежить',
+            statusMults: {
+                bleed: 0,
+                poison: 0,
+                freeze: 1.0,
+                burn: 1.5
+            }
+        },
+        construct: {
+            id: 'construct',
+            name: 'Конструкт',
+            statusMults: {
+                bleed: 0,
+                poison: 0,
+                freeze: 1.4,
+                burn: 0.5
+            }
+        },
+        plant: {
+            id: 'plant',
+            name: 'Древень',
+            statusMults: {
+                bleed: 0,
+                poison: 0.75,
+                freeze: 0.5,
+                burn: 2.0
+            }
+        }
+    },
     types: {
         goblin: {
             id: 'goblin',
             name: 'Гоблин',
+            enemyClass: 'humanoid',
             minZone: 0,
             weight: 55,
             baseHp: 22,
@@ -24,6 +76,7 @@ window.ExtractionEnemies = {
         skeleton: {
             id: 'skeleton',
             name: 'Скелет-лучник',
+            enemyClass: 'undead',
             minZone: 2,
             weight: 35,
             baseHp: 28,
@@ -43,9 +96,76 @@ window.ExtractionEnemies = {
             goldBase: 14,
             dropChance: 0.55
         },
+        wolf: {
+            id: 'wolf',
+            enemyClass: 'beast',
+            name: 'Лютоволк',
+            minZone: 0,
+            weight: 45,
+            baseHp: 20,
+            hpPerZone: 10,
+            baseDmg: 8,
+            dmgPerZone: 3,
+            speed: 4.1,
+            radius: 12,
+            color: '#64748b',
+            eliteColor: '#1e293b',
+            isRanged: false,
+            attackRange: 1.0,
+            attackCd: 750,
+            knockbackResist: 0.1,
+            goldBase: 9,
+            dropChance: 0.45
+        },
+        spider: {
+            id: 'spider',
+            enemyClass: 'beast',
+            name: 'Ядовитый паук',
+            minZone: 1,
+            weight: 35,
+            baseHp: 26,
+            hpPerZone: 12,
+            baseDmg: 7,
+            dmgPerZone: 3,
+            speed: 2.8,
+            radius: 13,
+            color: '#15803d',
+            eliteColor: '#a855f7',
+            isRanged: true,
+            preferredDist: 4.8,
+            attackRange: 7.5,
+            projSpeed: 9.0,
+            attackCd: 1650,
+            isVenom: true,
+            knockbackResist: 0.15,
+            goldBase: 14,
+            dropChance: 0.55
+        },
+        ent: {
+            id: 'ent',
+            enemyClass: 'plant',
+            name: 'Лесной Энт',
+            minZone: 2,
+            weight: 28,
+            baseHp: 72,
+            hpPerZone: 28,
+            baseDmg: 15,
+            dmgPerZone: 5,
+            speed: 1.75,
+            radius: 17,
+            color: '#166534',
+            eliteColor: '#ca8a04',
+            isRanged: false,
+            attackRange: 1.25,
+            attackCd: 1350,
+            knockbackResist: 0.75,
+            goldBase: 24,
+            dropChance: 0.75
+        },
         golem: {
             id: 'golem',
             name: 'Каменный голем',
+            enemyClass: 'construct',
             minZone: 3,
             weight: 20,
             baseHp: 85,
@@ -64,12 +184,11 @@ window.ExtractionEnemies = {
             dropChance: 0.85
         }
     },
-
-    // Словарь боссов пустоши
     bossTypes: {
         goblin_king: {
             id: 'goblin_king',
             name: '👑 Вождь Гоблинов',
+            enemyClass: 'humanoid',
             baseHp: 240,
             hpPerZone: 65,
             baseDmg: 16,
@@ -87,6 +206,7 @@ window.ExtractionEnemies = {
         lich: {
             id: 'lich',
             name: '🧙‍♂️ Древний Лич',
+            enemyClass: 'undead',
             baseHp: 310,
             hpPerZone: 80,
             baseDmg: 18,
@@ -104,12 +224,17 @@ window.ExtractionEnemies = {
             goldBase: 110
         }
     },
-
+    getStatusMultiplier: function (enemy, effectKey) {
+        const cls = this.classes[enemy.enemyClass || 'humanoid'];
+        if (!cls || !cls.statusMults)
+            return 1.0;
+        const mult = cls.statusMults[effectKey];
+        return mult !== undefined ? mult : 1.0;
+    },
     pickTypeForZone: function (zoneLevel) {
         const keys = Object.keys(this.types);
         const available = [];
         let totalWeight = 0;
-
         for (let i = 0; i < keys.length; i++) {
             const tpl = this.types[keys[i]];
             if (zoneLevel >= tpl.minZone) {
@@ -117,7 +242,6 @@ window.ExtractionEnemies = {
                 totalWeight += tpl.weight;
             }
         }
-
         let roll = Math.random() * totalWeight;
         for (let i = 0; i < available.length; i++) {
             roll -= available[i].weight;
@@ -126,17 +250,15 @@ window.ExtractionEnemies = {
         }
         return this.types.goblin;
     },
-
     createEnemy: function (x, y, zoneLevel) {
         const tpl = this.pickTypeForZone(zoneLevel);
         const isElite = Math.random() < Math.min(0.4, 0.08 + zoneLevel * 0.05);
         const eliteMult = isElite ? 1.55 : 1.0;
-
         const maxHp = Math.round((tpl.baseHp + zoneLevel * tpl.hpPerZone) * eliteMult);
         const dmg = Math.round((tpl.baseDmg + zoneLevel * tpl.dmgPerZone) * (isElite ? 1.3 : 1.0));
-
         return {
             typeId: tpl.id,
+            enemyClass: tpl.enemyClass || 'humanoid',
             name: (isElite ? 'Матёрый ' : '') + tpl.name,
             x: x,
             y: y,
@@ -148,6 +270,7 @@ window.ExtractionEnemies = {
             color: isElite ? tpl.eliteColor : tpl.color,
             isElite: isElite,
             isRanged: tpl.isRanged,
+            isVenom: Boolean(tpl.isVenom), // <-- Передаём флаг ядовитости из шаблона паука
             preferredDist: tpl.preferredDist || 0,
             attackRange: tpl.attackRange,
             projSpeed: tpl.projSpeed || 8,
@@ -161,16 +284,15 @@ window.ExtractionEnemies = {
             statuses: {}
         };
     },
-
     createBoss: function (x, y, zoneLevel) {
         const tpl = zoneLevel >= 2 ? this.bossTypes.lich : this.bossTypes.goblin_king;
         const maxHp = tpl.baseHp + zoneLevel * tpl.hpPerZone;
         const dmg = tpl.baseDmg + zoneLevel * tpl.dmgPerZone;
-
         return {
             isBoss: true,
             typeId: tpl.id,
             name: tpl.name,
+            enemyClass: tpl.enemyClass || 'humanoid',
             x: x,
             y: y,
             hp: maxHp,
@@ -196,16 +318,13 @@ window.ExtractionEnemies = {
             statuses: {}
         };
     },
-
     updateAI: function (game, en, dt, dtSec, speedMult) {
         const dx = game.player.x - en.x;
         const dy = game.player.y - en.y;
         const dist = Math.hypot(dx, dy);
         en.aimAngle = Math.atan2(dy, dx);
-
         if (en.attackTimer > 0)
             en.attackTimer = Math.max(0, en.attackTimer - dt);
-
         if (en.isRanged) {
             if (dist < 10.5) {
                 if (dist > en.preferredDist + 0.8) {
@@ -223,7 +342,6 @@ window.ExtractionEnemies = {
                     if (game.canMoveTo(en.x, en.y + vy))
                         en.y += vy;
                 }
-
                 if (dist <= en.attackRange && en.attackTimer <= 0) {
                     en.attackTimer = en.attackCd / speedMult;
                     game.enemyProjectiles.push({
@@ -261,18 +379,15 @@ window.ExtractionEnemies = {
         }
         return false;
     },
-
     updateBossAI: function (game, boss, dt, dtSec, speedMult) {
         const dx = game.player.x - boss.x;
         const dy = game.player.y - boss.y;
         const dist = Math.hypot(dx, dy);
         boss.aimAngle = Math.atan2(dy, dx);
-
         if (boss.attackTimer > 0)
             boss.attackTimer = Math.max(0, boss.attackTimer - dt);
         if (boss.skillTimer > 0)
             boss.skillTimer = Math.max(0, boss.skillTimer - dt);
-
         if (boss.typeId === 'goblin_king') {
             if (dist > boss.attackRange - 0.1) {
                 const vx = (dx / dist) * boss.speed * speedMult * dtSec;
@@ -294,7 +409,6 @@ window.ExtractionEnemies = {
                     }
                 }
             }
-
             if (boss.skillTimer <= 0 && dist < 12) {
                 boss.skillTimer = boss.skillCd;
                 if (typeof Sound !== 'undefined')
@@ -336,7 +450,6 @@ window.ExtractionEnemies = {
                     if (game.canMoveTo(boss.x, boss.y + vy))
                         boss.y += vy;
                 }
-
                 if (dist <= boss.attackRange && boss.attackTimer <= 0) {
                     boss.attackTimer = boss.attackCd / speedMult;
                     const spread = [-0.26, 0, 0.26];
@@ -381,7 +494,6 @@ window.ExtractionEnemies = {
         ctx.save();
         ctx.translate(ex, ey);
         const useTex = window.ExtractionTextures && window.ExtractionTextures.enabled;
-
         if (useTex) {
             const sprite = window.ExtractionTextures.getEnemySprite(en.typeId, en.isElite, isFrozen);
             if (en.typeId !== 'golem')
@@ -391,7 +503,6 @@ window.ExtractionEnemies = {
             ctx.drawImage(sprite, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
             ctx.restore();
         } else {
-            // ... здесь остаётся ваш текущий векторный код отрисовки кружков и фигур
             ctx.fillStyle = 'rgba(2, 6, 23, 0.35)';
             ctx.beginPath();
             ctx.arc(2, 3, en.radius, 0, Math.PI * 2);
@@ -428,6 +539,44 @@ window.ExtractionEnemies = {
                 ctx.beginPath();
                 ctx.arc(8, 0, 11, -Math.PI * 0.45, Math.PI * 0.45);
                 ctx.stroke();
+            } else if (en.typeId === 'wolf') {
+                ctx.rotate(en.aimAngle);
+                ctx.fillStyle = isFrozen ? '#38bdf8' : en.color;
+                ctx.beginPath();
+                ctx.ellipse(0, 0, en.radius + 3, en.radius * 0.72, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.beginPath();
+                ctx.moveTo(en.radius + 3, -4);
+                ctx.lineTo(en.radius + 10, 0);
+                ctx.lineTo(en.radius + 3, 4);
+                ctx.fill();
+            } else if (en.typeId === 'spider') {
+                ctx.rotate(en.aimAngle);
+                ctx.strokeStyle = isFrozen ? '#38bdf8' : '#14532d';
+                ctx.lineWidth = 2;
+                for (let l = -1; l <= 1; l += 2) {
+                    for (let k = -1; k <= 1; k++) {
+                        ctx.beginPath();
+                        ctx.moveTo(k * 3, 0);
+                        ctx.lineTo(k * 7, l * (en.radius + 5));
+                        ctx.stroke();
+                    }
+                }
+                ctx.fillStyle = isFrozen ? '#38bdf8' : en.color;
+                ctx.beginPath();
+                ctx.arc(-3, 0, en.radius * 0.85, 0, Math.PI * 2);
+                ctx.arc(6, 0, en.radius * 0.55, 0, Math.PI * 2);
+                ctx.fill();
+            } else if (en.typeId === 'ent') {
+                ctx.fillStyle = isFrozen ? '#38bdf8' : '#5c280a';
+                ctx.beginPath();
+                ctx.arc(0, 0, en.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = isFrozen ? '#bae6fd' : en.color;
+                ctx.beginPath();
+                ctx.arc(-3, -4, en.radius * 0.65, 0, Math.PI * 2);
+                ctx.arc(4, 3, en.radius * 0.6, 0, Math.PI * 2);
+                ctx.fill();
             } else {
                 ctx.rotate(en.aimAngle);
                 ctx.fillStyle = isFrozen ? '#38bdf8' : en.color;
@@ -446,7 +595,6 @@ window.ExtractionEnemies = {
                 ctx.fillRect(10, 3, 10, 2.5);
             }
         }
-
         ctx.restore();
         const hpW = en.typeId === 'golem' ? 38 : 28;
         const offsetTop = en.radius + 9;
@@ -470,18 +618,13 @@ window.ExtractionEnemies = {
     drawBoss: function (ctx, boss, bx, by) {
         const isFrozen = Boolean(boss.statuses && boss.statuses.freeze);
         const useTex = window.ExtractionTextures && window.ExtractionTextures.enabled;
-
         ctx.save();
         ctx.translate(bx, by);
-
-        // Пульсирующая аура босса на земле
         ctx.fillStyle = boss.typeId === 'lich' ? 'rgba(168, 85, 247, 0.25)' : 'rgba(239, 68, 68, 0.25)';
         ctx.beginPath();
         ctx.arc(0, 0, boss.radius + 9, 0, Math.PI * 2);
         ctx.fill();
-
         ctx.rotate(boss.aimAngle);
-
         if (useTex && window.ExtractionTextures.getBossSprite) {
             const sprite = window.ExtractionTextures.getBossSprite(boss.typeId, isFrozen);
             ctx.drawImage(sprite, -36, -36, 72, 72);
@@ -493,7 +636,6 @@ window.ExtractionEnemies = {
             ctx.arc(0, 0, boss.radius, 0, Math.PI * 2);
             ctx.fill();
             ctx.stroke();
-
             if (boss.typeId === 'goblin_king') {
                 ctx.fillStyle = '#facc15';
                 ctx.beginPath();
@@ -506,7 +648,6 @@ window.ExtractionEnemies = {
                 ctx.lineTo(-6, 10);
                 ctx.closePath();
                 ctx.fill();
-
                 ctx.fillStyle = '#e2e8f0';
                 ctx.fillRect(16, 4, 22, 5);
             } else {
@@ -518,10 +659,7 @@ window.ExtractionEnemies = {
                 ctx.fill();
             }
         }
-
         ctx.restore();
-
-        // Иконки активных статусов (кровоток, яд, холод, поджог) над боссом
         if (boss.statuses) {
             const sKeys = Object.keys(boss.statuses);
             if (sKeys.length > 0) {
@@ -535,7 +673,6 @@ window.ExtractionEnemies = {
             }
         }
     },
-
     drawBossBar: function (ctx, canvasWidth, boss) {
         if (!boss)
             return;

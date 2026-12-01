@@ -369,37 +369,25 @@ class ExtractionRPG {
 
         if (this.state === 'lobby') {
             ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
-            ctx.fillRect(16, 16, 450, 44);
+            ctx.fillRect(16, 16, 315, 44);
             ctx.fillStyle = '#f8fafc';
             ctx.font = 'bold 15px sans-serif';
             ctx.textAlign = 'left';
             ctx.textBaseline = 'middle';
             ctx.fillText('🏕️ Лагерь  |  💰 ' + this.profile.gold + '  |  🌀 Выходов: ' + this.profile.extractions, 28, 38);
-            ctx.fillStyle = '#f59e0b';
-            ctx.fillRect(325, 24, 130, 28);
-            ctx.fillStyle = '#0f172a';
-            ctx.font = 'bold 12px sans-serif';
-            ctx.textAlign = 'center';
-            ctx.fillText('📦 Сундук [I]', 390, 38);
-            this.buttons.push({
-                x: 325,
-                y: 24,
-                w: 130,
-                h: 28,
-                onClick: () => {
-                    this.campModal = this.campModal === 'stash' ? null : 'stash';
-                    this.hoveredItem = null;
-                }
-            });
+
             const nearest = window.ExtractionWorld.getNearestInteractable(this);
             if (nearest && !this.campModal) {
                 ctx.fillStyle = '#38bdf8';
                 ctx.font = 'bold 15px sans-serif';
-                ctx.fillText('Нажмите [E] или кликните: ' + nearest.label, this.canvas.width / 2, this.canvas.height - 34);
+                ctx.textAlign = 'center';
+                ctx.fillText('Нажмите [E] или кликните по объекту: ' + nearest.label, this.canvas.width / 2, this.canvas.height - 34);
             }
+
             if (this.lostOnDisconnect) {
                 ctx.fillStyle = '#ef4444';
                 ctx.font = 'bold 13px sans-serif';
+                ctx.textAlign = 'center';
                 ctx.fillText('⚠️ Прошлый рейд был прерван без выхода — снаряжение и рюкзак утеряны!', this.canvas.width / 2, 82);
             }
         } else if (this.state === 'raid') {
@@ -451,7 +439,7 @@ class ExtractionRPG {
             }
         }
         // Общие кнопки переключения текстур и 2D/3D камеры
-        const ctrlX = this.state === 'lobby' ? 480 : 470;
+        const ctrlX = this.state === 'lobby' ? 345 : 470;
         const ctrlH = this.state === 'lobby' ? 44 : 36;
         ctx.fillStyle = useTex ? '#10b981' : '#475569';
         ctx.fillRect(ctrlX, 16, 150, ctrlH);
@@ -517,12 +505,15 @@ class ExtractionRPG {
         ctx.fillStyle = '#e2e8f0';
         ctx.font = '12px sans-serif';
         if (item.type === 'weapon') {
+            const wClass = item.weaponClass || (item.isRanged ? 'ranged' : (item.subType === 'sword' ? 'one_handed' : 'two_handed'));
+            const classLabel = wClass === 'ranged' ? '🏹 Стрелковое' : (wClass === 'two_handed' ? '🪓 Двуручное' : '🗡️ Одноручное');
+
             const critPct = Math.round((item.crit || 0) * 100);
             const aps = item.aps || (1000 / (item.cd || 400)).toFixed(2);
             ctx.fillText('Урон: ' + item.power + '  |  Скор: ' + aps + '/с  |  Крит: ' + critPct + '%', tx + 10, ty + 42);
             ctx.fillStyle = '#94a3b8';
-            ctx.fillText('Дальность: ' + item.reach + ' м  |  Цена: ' + item.price + '💰', tx + 10, ty + 60);
-
+            ctx.fillText(classLabel + '  |  Дальн: ' + item.reach + 'м  |  ' + item.price + '💰', tx + 10, ty + 60);
+			
             if (hasModules) {
                 ctx.strokeStyle = '#334155';
                 ctx.beginPath();

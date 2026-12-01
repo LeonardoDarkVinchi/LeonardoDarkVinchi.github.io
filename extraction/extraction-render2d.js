@@ -73,6 +73,7 @@ window.ExtractionRender2D = {
         const w = game.profile.equipped.weapon;
         const armor = game.profile.equipped.armor;
         const subType = w ? w.subType : 'fist';
+        const wClass = w ? (w.weaponClass || (w.isRanged ? 'ranged' : (subType === 'sword' ? 'one_handed' : 'two_handed'))) : 'fist';
 
         let renderAngle = game.player.aimAngle;
         if (!game.player.isRanged && game.player.attackAnim > 0) {
@@ -84,11 +85,70 @@ window.ExtractionRender2D = {
         ctx.translate(px, py);
         ctx.rotate(renderAngle);
 
+        // 1. Тень под персонажем
         ctx.fillStyle = 'rgba(2, 6, 23, 0.35)';
         ctx.beginPath();
         ctx.arc(1, 2, 14, 0, Math.PI * 2);
         ctx.fill();
 
+        // 2. ДВУРУЧНОЕ ОРУЖИЕ РИСУЕТСЯ ДО ТЕЛА И ГОЛОВЫ (чтобы древко не перекрывало голову)
+        if (wClass === 'two_handed') {
+            ctx.save();
+            // Поперечно-диагональный двуручный хват перед корпусом (остриё/лезвие вперёд-влево, пятка древка у правого бедра)
+            ctx.translate(12, 2);
+            ctx.rotate(-0.55);
+
+            if (subType === 'axe') {
+                // Длинное деревянное древко двуручной секиры
+                ctx.fillStyle = '#78350f';
+                ctx.fillRect(-16, -2, 38, 4);
+
+                // Металлическая втулка крепления на древке
+                ctx.fillStyle = '#475569';
+                ctx.fillRect(11, -3.5, 7, 7);
+
+                // Двусторонние полумесяцы лезвий секиры
+                ctx.fillStyle = '#94a3b8';
+                ctx.beginPath();
+                // Верхнее (левое) лезвие
+                ctx.moveTo(12, -3);
+                ctx.lineTo(8, -12);
+                ctx.quadraticCurveTo(15, -15, 22, -11);
+                ctx.lineTo(17, -3);
+                // Нижнее (правое) лезвие
+                ctx.lineTo(17, 3);
+                ctx.lineTo(22, 11);
+                ctx.quadraticCurveTo(15, 15, 8, 12);
+                ctx.lineTo(12, 3);
+                ctx.closePath();
+                ctx.fill();
+
+                // Светлая стальная кромка заточки по краям полумесяцев
+                ctx.strokeStyle = '#f8fafc';
+                ctx.lineWidth = 1.6;
+                ctx.beginPath();
+                ctx.moveTo(8, -12);
+                ctx.quadraticCurveTo(15, -15, 22, -11);
+                ctx.moveTo(8, 12);
+                ctx.quadraticCurveTo(15, 15, 22, 11);
+                ctx.stroke();
+            } else if (subType === 'spear') {
+                // Длинное древко копья
+                ctx.fillStyle = '#78350f';
+                ctx.fillRect(-18, -1.5, 54, 3);
+                // Стальной наконечник копья
+                ctx.fillStyle = '#e2e8f0';
+                ctx.beginPath();
+                ctx.moveTo(36, -4);
+                ctx.lineTo(48, 0);
+                ctx.lineTo(36, 4);
+                ctx.closePath();
+                ctx.fill();
+            }
+            ctx.restore();
+        }
+
+        // 3. Плечи / торс (цвет зависит от надетой брони)
         ctx.fillStyle = armor ? armor.color : '#1e3a8a';
         ctx.strokeStyle = '#0f172a';
         ctx.lineWidth = 1.5;
@@ -97,97 +157,99 @@ window.ExtractionRender2D = {
         ctx.fill();
         ctx.stroke();
 
+        // 4. Голова героя (теперь всегда поверх древка двуручного оружия)
         ctx.fillStyle = '#755C48';
         ctx.beginPath();
         ctx.arc(2, 0, 9.5, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
 
-        if (subType === 'sword') {
-            ctx.fillStyle = '#e2e8f0';
-            ctx.beginPath();
-            ctx.moveTo(14, -2.5);
-            ctx.lineTo(36, -2);
-            ctx.lineTo(42, 0);
-            ctx.lineTo(36, 2);
-            ctx.lineTo(14, 2.5);
-            ctx.closePath();
-            ctx.fill();
-            ctx.fillStyle = '#f59e0b';
-            ctx.fillRect(13, -7, 3, 14);
+        // 5. Кисти рук (и одноручное / стрелковое оружие) поверх плеч
+        if (wClass === 'one_handed') {
+            ctx.save();
+            ctx.translate(6, 10);
+            ctx.rotate(-0.18);
+
+            // Левая свободная рука
             ctx.fillStyle = '#fde68a';
             ctx.beginPath();
-            ctx.arc(12, 2, 4, 0, Math.PI * 2);
+            ctx.arc(2, -19, 4, 0, Math.PI * 2);
             ctx.fill();
-        } else if (subType === 'axe') {
-            ctx.fillStyle = '#92400e';
-            ctx.fillRect(10, -2, 28, 4);
-            ctx.fillStyle = '#cbd5e1';
-            ctx.beginPath();
-            ctx.moveTo(28, -2);
-            ctx.quadraticCurveTo(36, -14, 41, -11);
-            ctx.lineTo(38, 2);
-            ctx.closePath();
-            ctx.fill();
+
+            if (subType === 'sword') {
+                ctx.fillStyle = '#e2e8f0';
+                ctx.beginPath();
+                ctx.moveTo(6, -2.5);
+                ctx.lineTo(28, -2);
+                ctx.lineTo(34, 0);
+                ctx.lineTo(28, 2);
+                ctx.lineTo(6, 2.5);
+                ctx.closePath();
+                ctx.fill();
+                ctx.fillStyle = '#f59e0b';
+                ctx.fillRect(5, -7, 3, 14);
+            }
+
+            // Правая рука на рукояти
             ctx.fillStyle = '#fde68a';
             ctx.beginPath();
-            ctx.arc(12, 3, 4, 0, Math.PI * 2);
-            ctx.arc(20, -3, 4, 0, Math.PI * 2);
+            ctx.arc(4, 0, 4.2, 0, Math.PI * 2);
             ctx.fill();
-        } else if (subType === 'spear') {
-            ctx.fillStyle = '#78350f';
-            ctx.fillRect(-6, -1.5, 52, 3);
-            ctx.fillStyle = '#e2e8f0';
-            ctx.beginPath();
-            ctx.moveTo(46, -4);
-            ctx.lineTo(58, 0);
-            ctx.lineTo(46, 4);
-            ctx.closePath();
-            ctx.fill();
+            ctx.restore();
+
+        } else if (wClass === 'two_handed') {
+            // Две кисти рук, сжимающие древко перед корпусом
+            ctx.save();
+            ctx.translate(12, 2);
+            ctx.rotate(-0.55);
             ctx.fillStyle = '#fde68a';
             ctx.beginPath();
-            ctx.arc(8, 4, 4, 0, Math.PI * 2);
-            ctx.arc(22, -3, 4, 0, Math.PI * 2);
+            ctx.arc(-5, 1, 4, 0, Math.PI * 2);
+            ctx.arc(7, -1, 4, 0, Math.PI * 2);
             ctx.fill();
-        } else if (subType === 'bow') {
-            ctx.strokeStyle = '#b45309';
-            ctx.lineWidth = 3;
-            ctx.beginPath();
-            ctx.arc(12, 0, 16, -Math.PI * 0.45, Math.PI * 0.45);
-            ctx.stroke();
-            const pullBack = game.player.attackAnim > 0 ? 6 : 12;
-            ctx.strokeStyle = '#e2e8f0';
-            ctx.lineWidth = 1;
-            ctx.beginPath();
-            ctx.moveTo(14, -15);
-            ctx.lineTo(pullBack, 0);
-            ctx.lineTo(14, 15);
-            ctx.stroke();
-            ctx.fillStyle = '#fde68a';
-            ctx.beginPath();
-            ctx.arc(26, 0, 3.8, 0, Math.PI * 2);
-            ctx.arc(pullBack, 0, 3.8, 0, Math.PI * 2);
-            ctx.fill();
-        } else if (subType === 'crossbow') {
-            ctx.fillStyle = '#78350f';
-            ctx.fillRect(8, -3, 24, 6);
-            ctx.strokeStyle = '#94a3b8';
-            ctx.lineWidth = 3;
-            ctx.beginPath();
-            ctx.moveTo(28, -14);
-            ctx.quadraticCurveTo(32, 0, 28, 14);
-            ctx.stroke();
-            ctx.fillStyle = '#fde68a';
-            ctx.beginPath();
-            ctx.arc(12, 4, 4, 0, Math.PI * 2);
-            ctx.arc(22, -4, 4, 0, Math.PI * 2);
-            ctx.fill();
+            ctx.restore();
+
+        } else if (wClass === 'ranged') {
+            if (subType === 'bow') {
+                ctx.strokeStyle = '#b45309';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.arc(12, 0, 16, -Math.PI * 0.45, Math.PI * 0.45);
+                ctx.stroke();
+                const pullBack = game.player.attackAnim > 0 ? 6 : 12;
+                ctx.strokeStyle = '#e2e8f0';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(14, -15);
+                ctx.lineTo(pullBack, 0);
+                ctx.lineTo(14, 15);
+                ctx.stroke();
+                ctx.fillStyle = '#fde68a';
+                ctx.beginPath();
+                ctx.arc(26, 0, 3.8, 0, Math.PI * 2);
+                ctx.arc(pullBack, 0, 3.8, 0, Math.PI * 2);
+                ctx.fill();
+            } else if (subType === 'crossbow') {
+                ctx.fillStyle = '#78350f';
+                ctx.fillRect(8, -3, 24, 6);
+                ctx.strokeStyle = '#94a3b8';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(28, -14);
+                ctx.quadraticCurveTo(32, 0, 28, 14);
+                ctx.stroke();
+                ctx.fillStyle = '#fde68a';
+                ctx.beginPath();
+                ctx.arc(12, 4, 4, 0, Math.PI * 2);
+                ctx.arc(22, -4, 4, 0, Math.PI * 2);
+                ctx.fill();
+            }
         } else {
             const punch = game.player.attackAnim > 0 ? 8 : 0;
             ctx.fillStyle = '#fde68a';
             ctx.beginPath();
-            ctx.arc(14 + punch, -6, 4.5, 0, Math.PI * 2);
-            ctx.arc(14, 6, 4.5, 0, Math.PI * 2);
+            ctx.arc(14 + punch, 6, 4.5, 0, Math.PI * 2);
+            ctx.arc(12, -7, 4.5, 0, Math.PI * 2);
             ctx.fill();
         }
 
@@ -340,16 +402,14 @@ window.ExtractionRender2D = {
             ctx.textAlign = 'center';
             ctx.fillText(st.label, sx + s / 2, sy - 10);
             if (game.state === 'lobby') {
-                const objRef = st;
+                const stationRef = st;
                 game.buttons.push({
                     x: sx,
                     y: sy,
                     w: s,
                     h: s,
                     onClick: function () {
-                        const dist = Math.hypot(objRef.x - game.player.x, objRef.y - game.player.y);
-                        if (dist <= 2.4)
-                            window.ExtractionWorld.interact(game, objRef);
+                        window.ExtractionWorld.interact(game, stationRef);
                     }
                 });
             }

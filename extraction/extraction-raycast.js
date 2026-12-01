@@ -553,8 +553,10 @@ window.ExtractionRaycast = {
         ctx.lineTo(W / 2, H / 2 + 8);
         ctx.stroke();
         ctx.save();
-        const baseX = W * 0.72 - swing * 120;
+        const wClass = w ? (w.weaponClass || (w.isRanged ? 'ranged' : (subType === 'sword' ? 'one_handed' : 'two_handed'))) : 'fist';
+        const baseX = (wClass === 'two_handed' ? W * 0.62 : W * 0.78) - swing * 120;
         const baseY = H - 20 + swing * 45;
+
         ctx.translate(baseX, baseY);
         ctx.rotate(-0.25 - swing * 0.85);
         if (subType === 'sword' || subType === 'spear') {
