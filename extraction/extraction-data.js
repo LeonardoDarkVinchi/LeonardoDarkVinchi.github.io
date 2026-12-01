@@ -483,5 +483,159 @@ window.ExtractionData = {
 
     saveProfile: function (profile) {
         localStorage.setItem('extRpgSave', JSON.stringify(profile));
+    },
+
+    // Перековка отдельного модуля оружия с пересчётом имени и всех характеристик
+    reforgeWeaponModule: function (weapon, moduleIndex) {
+        if (!weapon || !weapon.modules || !weapon.modules[moduleIndex])
+            return false;
+
+        const arch = this.weaponArchetypes.find(function (a) {
+            return a.subType === weapon.subType;
+        });
+        if (!arch)
+            return false;
+
+        const slot = arch.slots[moduleIndex];
+        const oldMod = weapon.modules[moduleIndex];
+
+        // При перековке гарантированно выпадает редкость не ниже Редкой (или повышается)
+        const roll = Math.random();
+        let rKey = 'rare';
+        if (roll < 0.18 || oldMod.rarity === 'epic')
+            rKey = 'legendary';
+        else if (roll < 0.55 || oldMod.rarity === 'rare')
+            rKey = 'epic';
+
+        const rInfo = this.rarities[rKey];
+        const modName = slot.names[rInfo.rank - 1];
+
+        const modDmg = Math.round(slot.dmg * rInfo.mult);
+        const modSpeed = Number((slot.speed * rInfo.mult).toFixed(2));
+        const modCrit = Number((slot.crit * rInfo.mult).toFixed(3));
+        const modReach = Number((slot.reach * (0.8 + rInfo.rank * 0.15)).toFixed(2));
+
+        let modEffect = null;
+        if (rInfo.rank >= 2 && Math.random() < 0.85) {
+            const effKeys = Object.keys(this.statusEffects);
+            const chosenKey = effKeys[Math.floor(Math.random() * effKeys.length)];
+            const effInfo = this.statusEffects[chosenKey];
+            modEffect = {
+                key: effInfo.key,
+                name: effInfo.name,
+                icon: effInfo.icon,
+                color: effInfo.color,
+                chance: Number((0.15 + rInfo.rank * 0.1).toFixed(2)),
+                duration: effInfo.duration,
+                dpsMult: effInfo.dpsMult || 0,
+                slow: effInfo.slow || 1
+            };
+        }
+
+        weapon.modules[moduleIndex] = {
+            label: slot.label,
+            name: modName,
+            rarity: rKey,
+            color: rInfo.color,
+            dmg: modDmg,
+            speed: modSpeed,
+            crit: modCrit,
+            reach: modReach,
+            effect: modEffect
+        };
+
+        // Полный пересчёт статов оружия по всем 3 модулям
+        let totalDmg = arch.baseDmg;
+        let speedBonus = 0;
+        let totalCrit = arch.baseCrit;
+        let totalReach = arch.baseReach;
+        let rankSum = 0;
+        const effectsMap = {};
+
+        for (let i = 0; i < weapon.modules.length; i++) {
+            const m = weapon.modules[i];
+            const mRank = this.rarities[m.rarity].rank;
+            totalDmg += m.dmg;
+            speedBonus += m.speed;
+            totalCrit += m.crit;
+            totalReach += (m.reach || 0);
+            rankSum += mRank;
+
+            if (i === arch.titleSlotIndex) {
+                const prefix = arch.slots[i].titleAdjs ? arch.slots[i].titleAdjs[mRank - 1] : m.name;
+                weapon.name = prefix + ' ' + arch.name;
+            }
+
+            if (m.effect) {
+                if (!effectsMap[m.effect.key]) {
+                    effectsMap[m.effect.key] = Object.assign({}, m.effect);
+                } else {
+                    effectsMap[m.effect.key].chance = Math.min(0.95, Number((effectsMap[m.effect.key].chance + m.effect.chance).toFixed(2)));
+                }
+            }
+        }
+
+        const avgRank = Math.round(rankSum / weapon.modules.length);
+        const overallKey = avgRank >= 4 ? 'legendary' : (avgRank === 3 ? 'epic' : (avgRank === 2 ? 'rare' : 'common'));
+        const overallRarity = this.rarities[overallKey];
+
+        const speedMult = Math.max(0.5, 1 + speedBonus);
+        weapon.cd = Math.max(180, Math.round(arch.baseCd / speedMult));
+        weapon.aps = Number((1000 / weapon.cd).toFixed(2));
+        weapon.crit = Math.min(0.75, Number(totalCrit.toFixed(2)));
+        weapon.reach = Number(totalReach.toFixed(2));
+        weapon.power = totalDmg;
+        weapon.rarity = overallKey;
+        weapon.rarityName = overallRarity.name;
+        weapon.color = overallRarity.color;
+        weapon.effects = Object.values(effectsMap);
+        weapon.price = Math.max(25, Math.round(totalDmg * 2.8 + weapon.crit * 120));
+
+        return true;
+    },
+
+    // Генерация 4 товаров для витрины торговца
+    generateMerchantStock: function (extractionsCount) {
+        const levelBonus = Math.min(4, Math.floor((extractionsCount || 0) / 2));
+        const stock = [];
+
+        // 1. Оружие (редкое или эпическое)
+        const wRarity = Math.random() < 0.3 ? 'epic' : 'rare';
+        const weapon = this.generateWeapon(wRarity, levelBonus);
+        stock.push({
+            kind: 'item',
+            item: weapon,
+            cost: Math.round(weapon.price * 1.45)
+        });
+
+        // 2. Броня
+        const aRarity = Math.random() < 0.25 ? 'epic' : 'rare';
+        const armor = this.generateItem('armor', aRarity, levelBonus);
+        stock.push({
+            kind: 'item',
+            item: armor,
+            cost: Math.round(armor.price * 1.4)
+        });
+
+        // 3. Зелье лечения
+        const potion = this.generateItem('potion', Math.random() < 0.4 ? 'rare' : 'common', levelBonus);
+        stock.push({
+            kind: 'item',
+            item: potion,
+            cost: Math.round(potion.price * 1.3)
+        });
+
+        // 4. Запечатанный ящик контрабандиста
+        stock.push({
+            kind: 'crate',
+            name: 'Ящик контрабандиста',
+            icon: '🎁',
+            color: '#f59e0b',
+            desc: 'Случайный предмет с повышенным шансом редкости',
+            cost: 65
+        });
+
+        return stock;
     }
+
 };

@@ -359,7 +359,7 @@ window.ExtractionEnemies = {
                     const sideAngle = boss.aimAngle + (Math.random() < 0.5 ? Math.PI / 2 : -Math.PI / 2);
                     const tx = boss.x + Math.cos(sideAngle) * 3.5;
                     const ty = boss.y + Math.sin(sideAngle) * 3.5;
-                    if (game.canMoveTo(tx, ty) && !window.ExtractionCamp.isInsideBounds(Math.round(tx), Math.round(ty))) {
+                    if (game.canMoveTo(tx, ty) && !window.ExtractionWorld.isInsideCampBounds(Math.round(tx), Math.round(ty))) {
                         boss.x = tx;
                         boss.y = ty;
                         game.floatingTexts.push({
@@ -380,59 +380,73 @@ window.ExtractionEnemies = {
         const isFrozen = en.statuses && en.statuses.freeze;
         ctx.save();
         ctx.translate(ex, ey);
-        ctx.fillStyle = 'rgba(2, 6, 23, 0.35)';
-        ctx.beginPath();
-        ctx.arc(2, 3, en.radius, 0, Math.PI * 2);
-        ctx.fill();
-        if (en.typeId === 'golem') {
-            ctx.fillStyle = isFrozen ? '#38bdf8' : en.color;
-            ctx.strokeStyle = '#1c1917';
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            for (let i = 0; i < 8; i++) {
-                const a = (Math.PI * 2 * i) / 8;
-                const rx = Math.cos(a) * en.radius;
-                const ry = Math.sin(a) * en.radius;
-                if (i === 0)
-                    ctx.moveTo(rx, ry);
-                else
-                    ctx.lineTo(rx, ry);
-            }
-            ctx.closePath();
-            ctx.fill();
-            ctx.stroke();
-            ctx.fillStyle = isFrozen ? '#e0f2fe' : (en.isElite ? '#f0abfc' : '#f59e0b');
-            ctx.beginPath();
-            ctx.arc(0, 0, 5, 0, Math.PI * 2);
-            ctx.fill();
-        } else if (en.typeId === 'skeleton') {
-            ctx.rotate(en.aimAngle);
-            ctx.fillStyle = isFrozen ? '#38bdf8' : en.color;
-            ctx.beginPath();
-            ctx.arc(0, 0, en.radius, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.strokeStyle = '#a8a29e';
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.arc(8, 0, 11, -Math.PI * 0.45, Math.PI * 0.45);
-            ctx.stroke();
+        const useTex = window.ExtractionTextures && window.ExtractionTextures.enabled;
+
+        if (useTex) {
+            const sprite = window.ExtractionTextures.getEnemySprite(en.typeId, en.isElite, isFrozen);
+            if (en.typeId !== 'golem')
+                ctx.rotate(en.aimAngle);
+            const scale = en.isElite ? 1.15 : 1.0;
+            const drawSize = 48 * scale;
+            ctx.drawImage(sprite, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
+            ctx.restore();
         } else {
-            ctx.rotate(en.aimAngle);
-            ctx.fillStyle = isFrozen ? '#38bdf8' : en.color;
+            // ... здесь остаётся ваш текущий векторный код отрисовки кружков и фигур
+            ctx.fillStyle = 'rgba(2, 6, 23, 0.35)';
             ctx.beginPath();
-            ctx.arc(0, 0, en.radius, 0, Math.PI * 2);
+            ctx.arc(2, 3, en.radius, 0, Math.PI * 2);
             ctx.fill();
-            ctx.beginPath();
-            ctx.moveTo(0, -en.radius);
-            ctx.lineTo(-4, -en.radius - 5);
-            ctx.lineTo(4, -en.radius + 1);
-            ctx.moveTo(0, en.radius);
-            ctx.lineTo(-4, en.radius + 5);
-            ctx.lineTo(4, en.radius - 1);
-            ctx.fill();
-            ctx.fillStyle = '#cbd5e1';
-            ctx.fillRect(10, 3, 10, 2.5);
+            if (en.typeId === 'golem') {
+                ctx.fillStyle = isFrozen ? '#38bdf8' : en.color;
+                ctx.strokeStyle = '#1c1917';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                for (let i = 0; i < 8; i++) {
+                    const a = (Math.PI * 2 * i) / 8;
+                    const rx = Math.cos(a) * en.radius;
+                    const ry = Math.sin(a) * en.radius;
+                    if (i === 0)
+                        ctx.moveTo(rx, ry);
+                    else
+                        ctx.lineTo(rx, ry);
+                }
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+                ctx.fillStyle = isFrozen ? '#e0f2fe' : (en.isElite ? '#f0abfc' : '#f59e0b');
+                ctx.beginPath();
+                ctx.arc(0, 0, 5, 0, Math.PI * 2);
+                ctx.fill();
+            } else if (en.typeId === 'skeleton') {
+                ctx.rotate(en.aimAngle);
+                ctx.fillStyle = isFrozen ? '#38bdf8' : en.color;
+                ctx.beginPath();
+                ctx.arc(0, 0, en.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#a8a29e';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(8, 0, 11, -Math.PI * 0.45, Math.PI * 0.45);
+                ctx.stroke();
+            } else {
+                ctx.rotate(en.aimAngle);
+                ctx.fillStyle = isFrozen ? '#38bdf8' : en.color;
+                ctx.beginPath();
+                ctx.arc(0, 0, en.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.beginPath();
+                ctx.moveTo(0, -en.radius);
+                ctx.lineTo(-4, -en.radius - 5);
+                ctx.lineTo(4, -en.radius + 1);
+                ctx.moveTo(0, en.radius);
+                ctx.lineTo(-4, en.radius + 5);
+                ctx.lineTo(4, en.radius - 1);
+                ctx.fill();
+                ctx.fillStyle = '#cbd5e1';
+                ctx.fillRect(10, 3, 10, 2.5);
+            }
         }
+
         ctx.restore();
         const hpW = en.typeId === 'golem' ? 38 : 28;
         const offsetTop = en.radius + 9;
@@ -454,45 +468,74 @@ window.ExtractionEnemies = {
         }
     },
     drawBoss: function (ctx, boss, bx, by) {
-        const isFrozen = boss.statuses && boss.statuses.freeze;
+        const isFrozen = Boolean(boss.statuses && boss.statuses.freeze);
+        const useTex = window.ExtractionTextures && window.ExtractionTextures.enabled;
+
         ctx.save();
         ctx.translate(bx, by);
+
+        // Пульсирующая аура босса на земле
         ctx.fillStyle = boss.typeId === 'lich' ? 'rgba(168, 85, 247, 0.25)' : 'rgba(239, 68, 68, 0.25)';
         ctx.beginPath();
-        ctx.arc(0, 0, boss.radius + 8, 0, Math.PI * 2);
+        ctx.arc(0, 0, boss.radius + 9, 0, Math.PI * 2);
         ctx.fill();
+
         ctx.rotate(boss.aimAngle);
-        ctx.fillStyle = isFrozen ? '#38bdf8' : boss.color;
-        ctx.strokeStyle = '#facc15';
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.arc(0, 0, boss.radius, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-        if (boss.typeId === 'goblin_king') {
-            ctx.fillStyle = '#facc15';
-            ctx.beginPath();
-            ctx.moveTo(-6, -10);
-            ctx.lineTo(2, -16);
-            ctx.lineTo(8, -8);
-            ctx.lineTo(2, 0);
-            ctx.lineTo(8, 8);
-            ctx.lineTo(2, 16);
-            ctx.lineTo(-6, 10);
-            ctx.closePath();
-            ctx.fill();
-            ctx.fillStyle = '#e2e8f0';
-            ctx.fillRect(16, 4, 22, 5);
+
+        if (useTex && window.ExtractionTextures.getBossSprite) {
+            const sprite = window.ExtractionTextures.getBossSprite(boss.typeId, isFrozen);
+            ctx.drawImage(sprite, -36, -36, 72, 72);
         } else {
-            ctx.fillStyle = '#78350f';
-            ctx.fillRect(-10, 12, 34, 3);
-            ctx.fillStyle = '#c084fc';
+            ctx.fillStyle = isFrozen ? '#38bdf8' : boss.color;
+            ctx.strokeStyle = '#facc15';
+            ctx.lineWidth = 2.5;
             ctx.beginPath();
-            ctx.arc(26, 13.5, 5, 0, Math.PI * 2);
+            ctx.arc(0, 0, boss.radius, 0, Math.PI * 2);
             ctx.fill();
+            ctx.stroke();
+
+            if (boss.typeId === 'goblin_king') {
+                ctx.fillStyle = '#facc15';
+                ctx.beginPath();
+                ctx.moveTo(-6, -10);
+                ctx.lineTo(2, -16);
+                ctx.lineTo(8, -8);
+                ctx.lineTo(2, 0);
+                ctx.lineTo(8, 8);
+                ctx.lineTo(2, 16);
+                ctx.lineTo(-6, 10);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.fillStyle = '#e2e8f0';
+                ctx.fillRect(16, 4, 22, 5);
+            } else {
+                ctx.fillStyle = '#78350f';
+                ctx.fillRect(-10, 12, 34, 3);
+                ctx.fillStyle = '#c084fc';
+                ctx.beginPath();
+                ctx.arc(26, 13.5, 5, 0, Math.PI * 2);
+                ctx.fill();
+            }
         }
+
         ctx.restore();
+
+        // Иконки активных статусов (кровоток, яд, холод, поджог) над боссом
+        if (boss.statuses) {
+            const sKeys = Object.keys(boss.statuses);
+            if (sKeys.length > 0) {
+                let icons = '';
+                for (let k = 0; k < sKeys.length; k++) {
+                    icons += boss.statuses[sKeys[k]].icon;
+                }
+                ctx.font = '13px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillText(icons, bx, by - boss.radius - 10);
+            }
+        }
     },
+
     drawBossBar: function (ctx, canvasWidth, boss) {
         if (!boss)
             return;

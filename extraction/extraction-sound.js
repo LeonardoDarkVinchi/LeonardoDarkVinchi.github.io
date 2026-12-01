@@ -292,6 +292,17 @@ window.ExtractionSound = {
             gain.connect(this.masterGain);
             osc.start(now);
             osc.stop(now + 0.86);
+        } else if (type === 'anvil') {
+            // Звонкий удар молота по наковальне
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(980, now);
+            osc.frequency.exponentialRampToValueAtTime(420, now + 0.28);
+            gain.gain.setValueAtTime(0.32, now);
+            gain.gain.exponentialRampToValueAtTime(0.005, now + 0.3);
+            osc.connect(gain);
+            gain.connect(this.masterGain);
+            osc.start(now);
+            osc.stop(now + 0.32);
         }
     }
 };
