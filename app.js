@@ -614,7 +614,7 @@ function drawSubmenu(theme) {
     });
 }
 
-// 3. Экран настроек игры
+// 3. Экран настроек игры (с поддержкой стильных тумблеров 0|I для бинарных опций)
 function drawSettings(theme) {
     const cx = canvas.width / 2;
     const cy = canvas.height / 2;
@@ -624,16 +624,20 @@ function drawSettings(theme) {
     function clampAll() {
         for (let i = 0; i < fields.length; i++) {
             const f = fields[i];
-            const minVal = typeof f.min === 'function' ? f.min(cfg) : f.min;
-            const maxVal = typeof f.max === 'function' ? f.max(cfg) : f.max;
-            cfg[f.key] = Math.max(minVal, Math.min(maxVal, cfg[f.key]));
+            if (f.type === 'toggle' || (f.min === 0 && f.max === 1)) {
+                cfg[f.key] = cfg[f.key] ? 1 : 0;
+            } else {
+                const minVal = typeof f.min === 'function' ? f.min(cfg) : f.min;
+                const maxVal = typeof f.max === 'function' ? f.max(cfg) : f.max;
+                cfg[f.key] = Math.max(minVal, Math.min(maxVal, cfg[f.key]));
+            }
         }
     }
 
     ctx.fillStyle = theme.text;
     ctx.font = 'bold 32px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('Настройки: ' + selectedGame.title, cx, cy - 165);
+    ctx.fillText('Настройки: ' + selectedGame.title, cx, cy - 175);
 
     interactiveButtons = new Array();
 
@@ -646,7 +650,7 @@ function drawSettings(theme) {
         selectedGame.presets.forEach(function (p, i) {
             interactiveButtons.push({
                 x: startX + i * (presetW + gap),
-                y: cy - 125,
+                y: cy - 135,
                 width: presetW,
                 height: 38,
                 text: p.label,
@@ -660,50 +664,108 @@ function drawSettings(theme) {
         });
     }
 
+    const startRowY = cy - 72;
+    const rowStep = fields.length >= 4 ? 50 : 58;
+
     fields.forEach(function (field, idx) {
-        const rowY = cy - 55 + idx * 58;
+        const rowY = startRowY + idx * rowStep;
+        const isToggle = field.type === 'toggle' || (field.min === 0 && field.max === 1);
 
         ctx.fillStyle = theme.text;
         ctx.font = '17px sans-serif';
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
-        ctx.fillText(field.label, cx - 210, rowY + 20);
+        ctx.fillText(field.label, cx - 220, rowY + 20);
 
-        ctx.font = 'bold 20px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(cfg[field.key], cx + 135, rowY + 20);
+        if (isToggle) {
+            const isOn = Boolean(cfg[field.key]);
+            const toggleW = 84;
+            const toggleH = 34;
+            const toggleX = cx + 136;
+            const toggleY = rowY + 3;
+
+            // Текстовая подсказка слева от тумблера (например: «Соло» / «ИИ» или «Выкл» / «Вкл»)
+            const stateLabel = isOn ? (field.onLabel || 'Вкл') : (field.offLabel || 'Выкл');
+            ctx.fillStyle = isOn ? theme.btnBg : theme.subtext;
+            ctx.font = 'bold 14px sans-serif';
+            ctx.textAlign = 'right';
+            ctx.fillText(stateLabel, toggleX - 12, rowY + 20);
+
+            // Корпус тумблера 0 | I
+            ctx.fillStyle = isOn ? theme.btnBg : theme.secBtnBg;
+            ctx.fillRect(toggleX, toggleY, toggleW, toggleH);
+            ctx.strokeStyle = theme.border;
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(toggleX, toggleY, toggleW, toggleH);
+
+            // Символы 0 и I внутри корпуса
+            ctx.font = 'bold 13px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillStyle = isOn ? 'rgba(255, 255, 255, 0.75)' : theme.subtext;
+            ctx.fillText('0', toggleX + 20, toggleY + toggleH / 2);
+            ctx.fillStyle = isOn ? '#ffffff' : theme.subtext;
+            ctx.fillText('I', toggleX + toggleW - 20, toggleY + toggleH / 2);
+
+            // Бегунок переключателя
+            const knobW = 36;
+            const knobX = isOn ? (toggleX + toggleW - knobW - 3) : (toggleX + 3);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(knobX, toggleY + 3, knobW, toggleH - 6);
+
+            // Вертикальная риска на бегунке
+            ctx.fillStyle = isOn ? theme.btnBg : '#64748b';
+            ctx.fillRect(knobX + knobW / 2 - 1, toggleY + 9, 2, toggleH - 18);
+
+            // Клик по тумблеру переключает 0 <-> 1
+            interactiveButtons.push({
+                x: toggleX - 70,
+                y: toggleY,
+                width: toggleW + 70,
+                height: toggleH,
+                text: '',
+                onClick: function () {
+                    cfg[field.key] = isOn ? 0 : 1;
+                    clampAll();
+                }
+            });
+        } else {
+            ctx.font = 'bold 20px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(cfg[field.key], cx + 145, rowY + 20);
+
+            interactiveButtons.push({
+                x: cx + 75,
+                y: rowY,
+                width: 40,
+                height: 40,
+                text: '−',
+                variant: 'secondary',
+                onClick: function () {
+                    cfg[field.key]--;
+                    clampAll();
+                }
+            });
+
+            interactiveButtons.push({
+                x: cx + 175,
+                y: rowY,
+                width: 40,
+                height: 40,
+                text: '+',
+                variant: 'secondary',
+                onClick: function () {
+                    cfg[field.key]++;
+                    clampAll();
+                }
+            });
+        }
         ctx.textBaseline = 'alphabetic';
-
-        interactiveButtons.push({
-            x: cx + 65,
-            y: rowY,
-            width: 40,
-            height: 40,
-            text: '−',
-            variant: 'secondary',
-            onClick: function () {
-                cfg[field.key]--;
-                clampAll();
-            }
-        });
-
-        interactiveButtons.push({
-            x: cx + 165,
-            y: rowY,
-            width: 40,
-            height: 40,
-            text: '+',
-            variant: 'secondary',
-            onClick: function () {
-                cfg[field.key]++;
-                clampAll();
-            }
-        });
     });
 
+    const doneY = Math.max(cy + 135, startRowY + fields.length * rowStep + 18);
     interactiveButtons.push({
         x: cx - 120,
-        y: cy + 135,
+        y: doneY,
         width: 240,
         height: 48,
         text: 'Готово',
@@ -714,10 +776,10 @@ function drawSettings(theme) {
     });
 
     interactiveButtons.forEach(function (btn) {
-        drawButton(btn, theme);
+        if (btn.text !== '')
+            drawButton(btn, theme);
     });
 }
-
 // 4. Экран рекордов со скроллбаром и прокруткой колесом мыши
 function drawRecordsScreen(theme) {
     const cx = canvas.width / 2;
