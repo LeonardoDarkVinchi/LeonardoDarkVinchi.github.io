@@ -1,5 +1,38 @@
 const canvas = document.querySelector('#app');
 const ctx = canvas.getContext('2d');
+const APP_VERSION = 'v1.4.0';
+
+function drawRoundRectPath(x, y, w, h, r) {
+    const radius = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    if (typeof ctx.roundRect === 'function') {
+        ctx.roundRect(x, y, w, h, radius);
+    } else {
+        ctx.moveTo(x + radius, y);
+        ctx.arcTo(x + w, y, x + w, y + h, radius);
+        ctx.arcTo(x + w, y + h, x, y + h, radius);
+        ctx.arcTo(x, y + h, x, y, radius);
+        ctx.arcTo(x, y, x + w, y, radius);
+        ctx.closePath();
+    }
+}
+
+function fillRoundRect(x, y, w, h, r, withShadow) {
+    ctx.save();
+    if (withShadow) {
+        ctx.shadowColor = isDarkMode ? 'rgba(0, 0, 0, 0.45)' : 'rgba(15, 23, 42, 0.14)';
+        ctx.shadowBlur = 12;
+        ctx.shadowOffsetY = 4;
+    }
+    drawRoundRectPath(x, y, w, h, r);
+    ctx.fill();
+    ctx.restore();
+}
+
+function strokeRoundRect(x, y, w, h, r) {
+    drawRoundRectPath(x, y, w, h, r);
+    ctx.stroke();
+}
 
 // Состояния: 'menu' | 'submenu' | 'settings' | 'records' | 'game'
 let state = 'menu';
@@ -61,21 +94,21 @@ let interactiveButtons = new Array();
 const recordsNavBtn = {
     x: 20,
     y: 20,
-    width: 150,
+    width: 44,
     height: 40,
     isHovered: false
 };
 const themeBtn = {
     x: 0,
     y: 20,
-    width: 170,
+    width: 44,
     height: 40,
     isHovered: false
 };
 const soundBtn = {
     x: 0,
     y: 20,
-    width: 50,
+    width: 44,
     height: 40,
     isHovered: false
 };
@@ -316,8 +349,12 @@ canvas.addEventListener('click', function (e) {
         if (isInsideRect(pos.x, pos.y, btn)) {
             if (typeof Sound !== 'undefined')
                 Sound.play('click');
+            const prevState = state;
             btn.onClick();
-            canvas.style.cursor = 'default';
+            // Сбрасываем курсор в стрелку только если произошёл переход на другой экран
+            if (state !== prevState) {
+                canvas.style.cursor = 'default';
+            }
             return;
         }
     }
@@ -358,7 +395,13 @@ function drawButton(btn, theme) {
          ? (btn.isHovered ? theme.btnHover : theme.btnBg)
          : (btn.isHovered ? theme.secBtnHover : theme.secBtnBg);
 
-    ctx.fillRect(btn.x, btn.y, btn.width, btn.height);
+    fillRoundRect(btn.x, btn.y, btn.width, btn.height, 10, true);
+
+    if (!isPrimary) {
+        ctx.strokeStyle = theme.border;
+        ctx.lineWidth = 1;
+        strokeRoundRect(btn.x, btn.y, btn.width, btn.height, 10);
+    }
 
     ctx.fillStyle = isPrimary ? '#ffffff' : theme.secBtnText;
     ctx.font = btn.font || 'bold 17px sans-serif';
@@ -371,31 +414,43 @@ function drawButton(btn, theme) {
 function drawTopControls(theme) {
     if (state === 'menu') {
         ctx.fillStyle = recordsNavBtn.isHovered ? theme.secBtnHover : theme.secBtnBg;
-        ctx.fillRect(recordsNavBtn.x, recordsNavBtn.y, recordsNavBtn.width, recordsNavBtn.height);
+        fillRoundRect(recordsNavBtn.x, recordsNavBtn.y, recordsNavBtn.width, recordsNavBtn.height, 10, true);
+        ctx.strokeStyle = theme.border;
+        ctx.lineWidth = 1;
+        strokeRoundRect(recordsNavBtn.x, recordsNavBtn.y, recordsNavBtn.width, recordsNavBtn.height, 10);
+
         ctx.fillStyle = theme.secBtnText;
-        ctx.font = 'bold 14px sans-serif';
+        ctx.font = '18px sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('🏆 Рекорды', recordsNavBtn.x + recordsNavBtn.width / 2, recordsNavBtn.y + recordsNavBtn.height / 2);
+        ctx.fillText('🏆', recordsNavBtn.x + recordsNavBtn.width / 2, recordsNavBtn.y + recordsNavBtn.height / 2);
     }
 
     // Кнопка переключения темы
     ctx.fillStyle = themeBtn.isHovered ? theme.secBtnHover : theme.secBtnBg;
-    ctx.fillRect(themeBtn.x, themeBtn.y, themeBtn.width, themeBtn.height);
+    fillRoundRect(themeBtn.x, themeBtn.y, themeBtn.width, themeBtn.height, 10, true);
+    ctx.strokeStyle = theme.border;
+    ctx.lineWidth = 1;
+    strokeRoundRect(themeBtn.x, themeBtn.y, themeBtn.width, themeBtn.height, 10);
+
     ctx.fillStyle = theme.secBtnText;
-    ctx.font = 'bold 14px sans-serif';
+    ctx.font = '18px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(
-        isDarkMode ? '☀️ Светлый режим' : '🌙 Ночной режим',
+        isDarkMode ? '☀️' : '🌙',
         themeBtn.x + themeBtn.width / 2,
         themeBtn.y + themeBtn.height / 2);
 
     // Кнопка звука
     ctx.fillStyle = soundBtn.isHovered ? theme.secBtnHover : theme.secBtnBg;
-    ctx.fillRect(soundBtn.x, soundBtn.y, soundBtn.width, soundBtn.height);
+    fillRoundRect(soundBtn.x, soundBtn.y, soundBtn.width, soundBtn.height, 10, true);
+    ctx.strokeStyle = theme.border;
+    ctx.lineWidth = 1;
+    strokeRoundRect(soundBtn.x, soundBtn.y, soundBtn.width, soundBtn.height, 10);
+
     ctx.fillStyle = theme.secBtnText;
-    ctx.font = 'bold 16px sans-serif';
+    ctx.font = '18px sans-serif';
     const soundOn = typeof Sound === 'undefined' || Sound.enabled;
     const currentVol = (typeof Sound !== 'undefined' && typeof Sound.volume === 'number') ? Sound.volume : 0.5;
     const soundIcon = !soundOn ? '🔇' : (currentVol < 0.5 ? '🔉' : '🔊');
@@ -404,16 +459,16 @@ function drawTopControls(theme) {
         soundBtn.x + soundBtn.width / 2,
         soundBtn.y + soundBtn.height / 2);
 
-    // Всплывающий ползунок громкости при наведении
+    // Всплывающий скруглённый ползунок громкости
     volumePopupRect.x = Math.round(soundBtn.x + (soundBtn.width - volumePopupRect.width) / 2);
     volumePopupRect.y = soundBtn.y + soundBtn.height + 6;
 
     if (isVolumePopupOpen) {
         ctx.fillStyle = theme.cardBg;
-        ctx.fillRect(volumePopupRect.x, volumePopupRect.y, volumePopupRect.width, volumePopupRect.height);
+        fillRoundRect(volumePopupRect.x, volumePopupRect.y, volumePopupRect.width, volumePopupRect.height, 10, true);
         ctx.strokeStyle = theme.border;
         ctx.lineWidth = 1.5;
-        ctx.strokeRect(volumePopupRect.x, volumePopupRect.y, volumePopupRect.width, volumePopupRect.height);
+        strokeRoundRect(volumePopupRect.x, volumePopupRect.y, volumePopupRect.width, volumePopupRect.height, 10);
 
         const displayVol = soundOn ? Math.round(currentVol * 100) : 0;
         ctx.fillStyle = theme.text;
@@ -424,12 +479,14 @@ function drawTopControls(theme) {
         volumeTrackRect.y = volumePopupRect.y + 32;
 
         ctx.fillStyle = theme.secBtnBg;
-        ctx.fillRect(volumeTrackRect.x, volumeTrackRect.y, volumeTrackRect.width, volumeTrackRect.height);
+        fillRoundRect(volumeTrackRect.x, volumeTrackRect.y, volumeTrackRect.width, volumeTrackRect.height, 4, false);
 
         const fillH = Math.round(volumeTrackRect.height * (displayVol / 100));
         const fillY = volumeTrackRect.y + volumeTrackRect.height - fillH;
-        ctx.fillStyle = theme.btnBg;
-        ctx.fillRect(volumeTrackRect.x, fillY, volumeTrackRect.width, fillH);
+        if (fillH > 0) {
+            ctx.fillStyle = theme.btnBg;
+            fillRoundRect(volumeTrackRect.x, fillY, volumeTrackRect.width, fillH, 4, false);
+        }
 
         ctx.fillStyle = '#ffffff';
         ctx.strokeStyle = '#0f172a';
@@ -556,6 +613,13 @@ function drawMainMenu(theme) {
     interactiveButtons.forEach(function (btn) {
         drawButton(btn, theme);
     });
+	
+	ctx.fillStyle = theme.subtext;
+    ctx.font = 'bold 13px monospace';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText(APP_VERSION, 20, canvas.height - 16);
+    ctx.textBaseline = 'alphabetic';
 }
 
 // 2. Подменю игры
@@ -691,12 +755,12 @@ function drawSettings(theme) {
             ctx.textAlign = 'right';
             ctx.fillText(stateLabel, toggleX - 12, rowY + 20);
 
-            // Корпус тумблера 0 | I
+             // Корпус тумблера 0 | I
             ctx.fillStyle = isOn ? theme.btnBg : theme.secBtnBg;
-            ctx.fillRect(toggleX, toggleY, toggleW, toggleH);
+            fillRoundRect(toggleX, toggleY, toggleW, toggleH, 8, false);
             ctx.strokeStyle = theme.border;
             ctx.lineWidth = 1.5;
-            ctx.strokeRect(toggleX, toggleY, toggleW, toggleH);
+            strokeRoundRect(toggleX, toggleY, toggleW, toggleH, 8);
 
             // Символы 0 и I внутри корпуса
             ctx.font = 'bold 13px sans-serif';
@@ -710,7 +774,7 @@ function drawSettings(theme) {
             const knobW = 36;
             const knobX = isOn ? (toggleX + toggleW - knobW - 3) : (toggleX + 3);
             ctx.fillStyle = '#ffffff';
-            ctx.fillRect(knobX, toggleY + 3, knobW, toggleH - 6);
+            fillRoundRect(knobX, toggleY + 3, knobW, toggleH - 6, 6, true);
 
             // Вертикальная риска на бегунке
             ctx.fillStyle = isOn ? theme.btnBg : '#64748b';
@@ -819,10 +883,10 @@ function drawRecordsScreen(theme) {
             if (y + rowH < listTop || y > listTop + listAreaH)
                 continue;
             ctx.fillStyle = theme.cardBg;
-            ctx.fillRect(cardX, y, cardW, rowH);
+            fillRoundRect(cardX, y, cardW, rowH, 10, true);
             ctx.strokeStyle = theme.border;
             ctx.lineWidth = 1;
-            ctx.strokeRect(cardX, y, cardW, rowH);
+            strokeRoundRect(cardX, y, cardW, rowH, 10);
             ctx.fillStyle = theme.text;
             ctx.font = 'bold 17px sans-serif';
             ctx.textAlign = 'left';
