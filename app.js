@@ -1,6 +1,6 @@
 const canvas = document.querySelector('#app');
 const ctx = canvas.getContext('2d');
-const APP_VERSION = 'v1.4.0';
+const APP_VERSION = 'v1.5.0';
 
 function drawRoundRectPath(x, y, w, h, r) {
     const radius = Math.min(r, w / 2, h / 2);
@@ -613,8 +613,8 @@ function drawMainMenu(theme) {
     interactiveButtons.forEach(function (btn) {
         drawButton(btn, theme);
     });
-	
-	ctx.fillStyle = theme.subtext;
+
+    ctx.fillStyle = theme.subtext;
     ctx.font = 'bold 13px monospace';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'bottom';
@@ -679,15 +679,24 @@ function drawSubmenu(theme) {
 }
 
 // 3. Экран настроек игры (с поддержкой стильных тумблеров 0|I для бинарных опций)
+function isPresetActive(cfg, presetValues) {
+    const keys = Object.keys(presetValues);
+    for (let i = 0; i < keys.length; i++) {
+        if (cfg[keys[i]] !== presetValues[keys[i]])
+            return false;
+    }
+    return true;
+}
+
 function drawSettings(theme) {
     const cx = canvas.width / 2;
     const cy = canvas.height / 2;
     const cfg = selectedGame.config;
-    const fields = selectedGame.settingsFields || new Array();
+    const allFields = selectedGame.settingsFields || new Array();
 
     function clampAll() {
-        for (let i = 0; i < fields.length; i++) {
-            const f = fields[i];
+        for (let i = 0; i < allFields.length; i++) {
+            const f = allFields[i];
             if (f.type === 'toggle' || (f.min === 0 && f.max === 1)) {
                 cfg[f.key] = cfg[f.key] ? 1 : 0;
             } else {
@@ -698,27 +707,38 @@ function drawSettings(theme) {
         }
     }
 
+    // Отбираем только те поля, которые должны отображаться при текущем конфиге
+    const fields = allFields.filter(function (f) {
+        return typeof f.visibleIf === 'function' ? f.visibleIf(cfg) : true;
+    });
+
+    const hasPresets = selectedGame.presets && selectedGame.presets.length > 0;
+    const rowStep = fields.length >= 5 ? 46 : (fields.length >= 4 ? 50 : 56);
+    const totalContentH = (hasPresets ? 52 : 0) + fields.length * rowStep + 68;
+    const topY = Math.max(85, Math.floor(cy - totalContentH / 2 - 20));
+
     ctx.fillStyle = theme.text;
-    ctx.font = 'bold 32px sans-serif';
+    ctx.font = 'bold 30px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('Настройки: ' + selectedGame.title, cx, cy - 175);
+    ctx.fillText('Настройки: ' + selectedGame.title, cx, topY);
 
     interactiveButtons = new Array();
 
-    if (selectedGame.presets && selectedGame.presets.length > 0) {
-        const presetW = 148;
+    if (hasPresets) {
+        const presetW = 152;
         const gap = 12;
         const totalW = selectedGame.presets.length * presetW + (selectedGame.presets.length - 1) * gap;
         const startX = cx - totalW / 2;
 
         selectedGame.presets.forEach(function (p, i) {
+            const active = isPresetActive(cfg, p.values);
             interactiveButtons.push({
                 x: startX + i * (presetW + gap),
-                y: cy - 135,
+                y: topY + 26,
                 width: presetW,
                 height: 38,
                 text: p.label,
-                variant: 'secondary',
+                variant: active ? 'primary' : 'secondary',
                 font: 'bold 13px sans-serif',
                 onClick: function () {
                     Object.assign(cfg, p.values);
@@ -728,8 +748,7 @@ function drawSettings(theme) {
         });
     }
 
-    const startRowY = cy - 72;
-    const rowStep = fields.length >= 4 ? 50 : 58;
+    const startRowY = topY + (hasPresets ? 84 : 36);
 
     fields.forEach(function (field, idx) {
         const rowY = startRowY + idx * rowStep;
@@ -748,21 +767,18 @@ function drawSettings(theme) {
             const toggleX = cx + 136;
             const toggleY = rowY + 3;
 
-            // Текстовая подсказка слева от тумблера (например: «Соло» / «ИИ» или «Выкл» / «Вкл»)
             const stateLabel = isOn ? (field.onLabel || 'Вкл') : (field.offLabel || 'Выкл');
             ctx.fillStyle = isOn ? theme.btnBg : theme.subtext;
             ctx.font = 'bold 14px sans-serif';
             ctx.textAlign = 'right';
             ctx.fillText(stateLabel, toggleX - 12, rowY + 20);
 
-             // Корпус тумблера 0 | I
             ctx.fillStyle = isOn ? theme.btnBg : theme.secBtnBg;
             fillRoundRect(toggleX, toggleY, toggleW, toggleH, 8, false);
             ctx.strokeStyle = theme.border;
             ctx.lineWidth = 1.5;
             strokeRoundRect(toggleX, toggleY, toggleW, toggleH, 8);
 
-            // Символы 0 и I внутри корпуса
             ctx.font = 'bold 13px sans-serif';
             ctx.textAlign = 'center';
             ctx.fillStyle = isOn ? 'rgba(255, 255, 255, 0.75)' : theme.subtext;
@@ -770,21 +786,18 @@ function drawSettings(theme) {
             ctx.fillStyle = isOn ? '#ffffff' : theme.subtext;
             ctx.fillText('I', toggleX + toggleW - 20, toggleY + toggleH / 2);
 
-            // Бегунок переключателя
             const knobW = 36;
             const knobX = isOn ? (toggleX + toggleW - knobW - 3) : (toggleX + 3);
             ctx.fillStyle = '#ffffff';
             fillRoundRect(knobX, toggleY + 3, knobW, toggleH - 6, 6, true);
 
-            // Вертикальная риска на бегунке
             ctx.fillStyle = isOn ? theme.btnBg : '#64748b';
             ctx.fillRect(knobX + knobW / 2 - 1, toggleY + 9, 2, toggleH - 18);
 
-            // Клик по тумблеру переключает 0 <-> 1
             interactiveButtons.push({
-                x: toggleX - 70,
+                x: toggleX - 80,
                 y: toggleY,
-                width: toggleW + 70,
+                width: toggleW + 80,
                 height: toggleH,
                 text: '',
                 onClick: function () {
@@ -826,7 +839,7 @@ function drawSettings(theme) {
         ctx.textBaseline = 'alphabetic';
     });
 
-    const doneY = Math.max(cy + 135, startRowY + fields.length * rowStep + 18);
+    const doneY = startRowY + fields.length * rowStep + 18;
     interactiveButtons.push({
         x: cx - 120,
         y: doneY,
@@ -844,6 +857,7 @@ function drawSettings(theme) {
             drawButton(btn, theme);
     });
 }
+
 // 4. Экран рекордов со скроллбаром и прокруткой колесом мыши
 function drawRecordsScreen(theme) {
     const cx = canvas.width / 2;

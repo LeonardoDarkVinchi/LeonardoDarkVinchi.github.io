@@ -4,16 +4,37 @@ class BattleshipGame {
         this.ctx = ctx;
         this.onExit = onExit;
 
-        const mode = config && typeof config.mode === 'number' ? config.mode : 2;
-        if (mode === 0) {
-            this.gridSize = 5;
-            this.shipSizes = new Array(3, 2, 1);
-        } else if (mode === 1) {
-            this.gridSize = 8;
-            this.shipSizes = new Array(3, 2, 2, 1, 1, 1);
-        } else {
-            this.gridSize = 10;
-            this.shipSizes = new Array(4, 3, 3, 2, 2, 2, 1, 1, 1, 1);
+        const cfg = config || {
+            customRules: 0,
+            gridSize: 10,
+            s4: 1,
+            s3: 2,
+            s2: 3,
+            s1: 4
+        };
+        this.gridSize = cfg.gridSize || 10;
+        this.shipSizes = new Array();
+
+        const counts = new Array({
+            size: 4,
+            count: cfg.s4 || 0
+        }, {
+            size: 3,
+            count: cfg.s3 || 0
+        }, {
+            size: 2,
+            count: cfg.s2 || 0
+        }, {
+            size: 1,
+            count: cfg.s1 || 0
+        });
+        for (let i = 0; i < counts.length; i++) {
+            for (let k = 0; k < counts[i].count; k++) {
+                this.shipSizes.push(counts[i].size);
+            }
+        }
+        if (this.shipSizes.length === 0) {
+            this.shipSizes.push(1);
         }
 
         this.wins = parseInt(localStorage.getItem('battleshipWins') || '0', 10);
@@ -29,7 +50,7 @@ class BattleshipGame {
     }
 
     updateLayout() {
-        const topSpace = 115;
+        const topSpace = 130;
         const bottomSpace = 85;
         const availH = Math.max(220, this.canvas.height - topSpace - bottomSpace);
         const availW = Math.max(300, (this.canvas.width - 90) / 2);
@@ -55,25 +76,25 @@ class BattleshipGame {
     }
 
     resetGame() {
-    this.phase = 'setup';
-    this.turn = 'player';
-    this.winner = null;
+        this.phase = 'setup';
+        this.turn = 'player';
+        this.winner = null;
 
-    this.playerGrid = this.createEmptyBoard();
-    this.aiGrid = this.createEmptyBoard();
-    this.playerShips = [];
-    this.aiShips = [];
+        this.playerGrid = this.createEmptyBoard();
+        this.aiGrid = this.createEmptyBoard();
+        this.playerShips = [];
+        this.aiShips = [];
 
-    this.remainingShips = this.shipSizes.slice();
-    this.setupHorizontal = true;
-    this.aiThinkTimer = 0;
-    this.effects = [];
+        this.remainingShips = this.shipSizes.slice();
+        this.setupHorizontal = true;
+        this.aiThinkTimer = 0;
+        this.effects = [];
 
-    this.aiHits = [];
-    this.aiQueue = [];
+        this.aiHits = [];
+        this.aiQueue = [];
 
-    this.randomizeFleet(this.aiGrid, this.aiShips);
-  }
+        this.randomizeFleet(this.aiGrid, this.aiShips);
+    }
 
     canPlaceShip(grid, r, c, size, horizontal) {
         for (let i = 0; i < size; i++) {
@@ -116,56 +137,88 @@ class BattleshipGame {
     }
 
     randomizeFleet(grid, shipsList) {
-        for (let r = 0; r < this.gridSize; r++)
-            grid[r].fill(0);
-        shipsList.length = 0;
+        let bestShips = new Array();
+        let bestGrid = this.createEmptyBoard();
 
-        for (let s = 0; s < this.shipSizes.length; s++) {
-            const size = this.shipSizes[s];
-            let placed = false;
-            let attempts = 0;
+        for (let fullTry = 0; fullTry < 40; fullTry++) {
+            for (let r = 0; r < this.gridSize; r++)
+                grid[r].fill(0);
+            shipsList.length = 0;
 
-            while (!placed && attempts < 300) {
-                attempts++;
-                const horiz = Math.random() < 0.5;
-                const r = Math.floor(Math.random() * this.gridSize);
-                const c = Math.floor(Math.random() * this.gridSize);
-                if (this.canPlaceShip(grid, r, c, size, horiz)) {
-                    this.placeShip(grid, shipsList, r, c, size, horiz);
-                    placed = true;
+            for (let s = 0; s < this.shipSizes.length; s++) {
+                const size = this.shipSizes[s];
+                let placed = false;
+                let attempts = 0;
+
+                while (!placed && attempts < 250) {
+                    attempts++;
+                    const horiz = Math.random() < 0.5;
+                    const r = Math.floor(Math.random() * this.gridSize);
+                    const c = Math.floor(Math.random() * this.gridSize);
+                    if (this.canPlaceShip(grid, r, c, size, horiz)) {
+                        this.placeShip(grid, shipsList, r, c, size, horiz);
+                        placed = true;
+                    }
                 }
             }
+
+            if (shipsList.length === this.shipSizes.length)
+                return;
+
+            if (shipsList.length > bestShips.length) {
+                bestShips = shipsList.map(function (sh) {
+                    return {
+                        size: sh.size,
+                        cells: sh.cells.slice(),
+                        sunk: false
+                    };
+                });
+                bestGrid = grid.map(function (row) {
+                    return row.slice();
+                });
+            }
         }
+
+        // Если пользователь задал больше кораблей, чем физически влезает, берём максимум возможного
+        for (let r = 0; r < this.gridSize; r++)
+            grid[r] = bestGrid[r].slice();
+        shipsList.length = 0;
+        for (let i = 0; i < bestShips.length; i++)
+            shipsList.push(bestShips[i]);
+        this.shipSizes = shipsList.map(function (sh) {
+            return sh.size;
+        });
     }
 
-   autoSetupPlayer() {
-    this.randomizeFleet(this.playerGrid, this.playerShips);
-    this.remainingShips = [];
-  }
+    autoSetupPlayer() {
+        this.randomizeFleet(this.playerGrid, this.playerShips);
+        this.remainingShips = [];
+    }
 
     getCurrentSetupSize() {
-    return this.remainingShips.length > 0 ? this.remainingShips[0] : null;
-  }
-
-  removeShipAt(r, c) {
-    for (let i = 0; i < this.playerShips.length; i++) {
-      const sh = this.playerShips[i];
-      const hit = sh.cells.some(function (cell) { return cell.r === r && cell.c === c; });
-      if (hit) {
-        if (sh.cells.length > 1) {
-          this.setupHorizontal = sh.cells[0].r === sh.cells[1].r;
-        }
-        for (let k = 0; k < sh.cells.length; k++) {
-          this.playerGrid[sh.cells[k].r][sh.cells[k].c] = 0;
-        }
-        this.playerShips.splice(i, 1);
-        this.remainingShips.unshift(sh.size);
-        return true;
-      }
+        return this.remainingShips.length > 0 ? this.remainingShips[0] : null;
     }
-    return false;
-  }
 
+    removeShipAt(r, c) {
+        for (let i = 0; i < this.playerShips.length; i++) {
+            const sh = this.playerShips[i];
+            const hit = sh.cells.some(function (cell) {
+                return cell.r === r && cell.c === c;
+            });
+            if (hit) {
+                if (sh.cells.length > 1) {
+                    this.setupHorizontal = sh.cells[0].r === sh.cells[1].r;
+                }
+                for (let k = 0; k < sh.cells.length; k++) {
+                    this.playerGrid[sh.cells[k].r][sh.cells[k].c] = 0;
+                }
+                this.playerShips.splice(i, 1);
+                this.remainingShips.unshift(sh.size);
+                return true;
+            }
+        }
+        return false;
+    }
 
     startBattle() {
         if (this.playerShips.length < this.shipSizes.length)
@@ -417,30 +470,32 @@ class BattleshipGame {
         }
 
         if (this.phase === 'setup') {
-      const c = Math.floor((mx - this.leftBoardX) / this.cellSize);
-      const r = Math.floor((my - this.boardY) / this.cellSize);
-      if (r < 0 || r >= this.gridSize || c < 0 || c >= this.gridSize) return;
+            const c = Math.floor((mx - this.leftBoardX) / this.cellSize);
+            const r = Math.floor((my - this.boardY) / this.cellSize);
+            if (r < 0 || r >= this.gridSize || c < 0 || c >= this.gridSize)
+                return;
 
-      const currentSize = this.getCurrentSetupSize();
+            const currentSize = this.getCurrentSetupSize();
 
-      if (currentSize === null && this.playerGrid[r][c] === 1) {
-        if (this.removeShipAt(r, c) && typeof Sound !== 'undefined') {
-          Sound.play('open');
+            if (currentSize === null && this.playerGrid[r][c] === 1) {
+                if (this.removeShipAt(r, c) && typeof Sound !== 'undefined') {
+                    Sound.play('open');
+                }
+                return;
+            }
+
+            if (currentSize !== null) {
+                if (this.canPlaceShip(this.playerGrid, r, c, currentSize, this.setupHorizontal)) {
+                    this.placeShip(this.playerGrid, this.playerShips, r, c, currentSize, this.setupHorizontal);
+                    this.remainingShips.shift();
+                    if (typeof Sound !== 'undefined')
+                        Sound.play('open');
+                } else if (typeof Sound !== 'undefined') {
+                    Sound.play('flag');
+                }
+            }
+            return;
         }
-        return;
-      }
-
-      if (currentSize !== null) {
-        if (this.canPlaceShip(this.playerGrid, r, c, currentSize, this.setupHorizontal)) {
-          this.placeShip(this.playerGrid, this.playerShips, r, c, currentSize, this.setupHorizontal);
-          this.remainingShips.shift();
-          if (typeof Sound !== 'undefined') Sound.play('open');
-        } else if (typeof Sound !== 'undefined') {
-          Sound.play('flag');
-        }
-      }
-      return;
-    }
         if (this.phase === 'battle' && this.turn === 'player') {
             const c = Math.floor((mx - this.rightBoardX) / this.cellSize);
             const r = Math.floor((my - this.boardY) / this.cellSize);
@@ -474,7 +529,7 @@ class BattleshipGame {
         ctx.fillStyle = theme.text;
         ctx.font = 'bold 16px sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(title, boardX + this.boardPx / 2, this.boardY - 14);
+        ctx.fillText(title, boardX + this.boardPx / 2, this.boardY - 38);
 
         ctx.fillStyle = theme.cardBg;
         ctx.fillRect(boardX - 4, this.boardY - 4, this.boardPx + 8, this.boardPx + 8);
@@ -482,14 +537,14 @@ class BattleshipGame {
         ctx.lineWidth = 2;
         ctx.strokeRect(boardX - 4, this.boardY - 4, this.boardPx + 8, this.boardPx + 8);
 
-        const letters = 'АБВГДЕЖЗИК';
+        const letters = 'АБВГДЕЖЗИКЛМ';
         ctx.fillStyle = theme.subtext;
         ctx.font = 'bold 11px sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
 
         for (let i = 0; i < this.gridSize; i++) {
-            ctx.fillText(letters[i], boardX + (i + 0.5) * this.cellSize, this.boardY - 30);
+            ctx.fillText(letters[i], boardX + (i + 0.5) * this.cellSize, this.boardY - 16);
             ctx.fillText(String(i + 1), boardX - 14, this.boardY + (i + 0.5) * this.cellSize);
         }
 
@@ -598,7 +653,7 @@ class BattleshipGame {
 
         // Отрисовка обоих полей
         this.drawBoard(this.playerGrid, this.leftBoardX, 'Ваш флот', true, theme);
-        this.drawBoard(this.aiGrid, this.rightBoardX, 'Радар противника', this.phase === 'gameover', theme);
+        this.drawBoard(this.aiGrid, this.rightBoardX, 'Радар', this.phase === 'gameover', theme);
 
         // Предпросмотр корабля при ручной расстановке или перестановке
         const previewSize = this.phase === 'setup' ? this.getCurrentSetupSize() : null;
@@ -659,51 +714,82 @@ class BattleshipGame {
         ctx.textBaseline = 'middle';
 
         if (this.phase === 'setup') {
+            // 4 компактные кнопки в один ряд по центру (общая ширина 660 px)
+            const btnH = 42;
+            const gap = 10;
+            const w1 = 165; // Случайный флот
+            const w2 = 145; // Повернуть
+            const w3 = 185; // Начать бой
+            const w4 = 135; // В меню
+            const totalW = w1 + w2 + w3 + w4 + gap * 3;
+            let curX = Math.floor(cx - totalW / 2);
+
+            // 1. Случайный флот
             ctx.fillStyle = theme.secBtnBg;
-            ctx.fillRect(cx - 275, footerY, 175, 42);
+            ctx.fillRect(curX, footerY, w1, btnH);
             ctx.fillStyle = theme.secBtnText;
-            ctx.fillText('🎲 Случайный флот', cx - 187, footerY + 21);
+            ctx.fillText('🎲 Случайный флот', curX + w1 / 2, footerY + btnH / 2);
             this.buttons.push({
-                x: cx - 275,
+                x: curX,
                 y: footerY,
-                w: 175,
-                h: 42,
+                w: w1,
+                h: btnH,
                 onClick: () => {
                     this.autoSetupPlayer();
                 }
             });
+            curX += w1 + gap;
 
+            // 2. Повернуть
             ctx.fillStyle = theme.secBtnBg;
-            ctx.fillRect(cx - 88, footerY, 145, 42);
+            ctx.fillRect(curX, footerY, w2, btnH);
             ctx.fillStyle = theme.secBtnText;
-            ctx.fillText('↻ Повернуть [R]', cx - 15, footerY + 21);
+            ctx.fillText('↻ Повернуть [R]', curX + w2 / 2, footerY + btnH / 2);
             this.buttons.push({
-                x: cx - 88,
+                x: curX,
                 y: footerY,
-                w: 145,
-                h: 42,
+                w: w2,
+                h: btnH,
                 onClick: () => {
                     this.setupHorizontal = !this.setupHorizontal;
                 }
             });
+            curX += w2 + gap;
 
+            // 3. Начать сражение
             const ready = this.remainingShips.length === 0;
-
             ctx.fillStyle = ready ? '#16a34a' : theme.secBtnBg;
-            ctx.fillRect(cx + 69, footerY, 205, 42);
+            ctx.fillRect(curX, footerY, w3, btnH);
             ctx.fillStyle = ready ? '#ffffff' : theme.subtext;
-            ctx.fillText('⚔️ Начать сражение', cx + 171, footerY + 21);
+            ctx.fillText('⚔️ Начать сражение', curX + w3 / 2, footerY + btnH / 2);
             if (ready) {
                 this.buttons.push({
-                    x: cx + 69,
+                    x: curX,
                     y: footerY,
-                    w: 205,
-                    h: 42,
+                    w: w3,
+                    h: btnH,
                     onClick: () => {
                         this.startBattle();
                     }
                 });
             }
+            curX += w3 + gap;
+
+            // 4. В меню
+            ctx.fillStyle = theme.secBtnBg;
+            ctx.fillRect(curX, footerY, w4, btnH);
+            ctx.fillStyle = theme.secBtnText;
+            ctx.fillText('← В меню', curX + w4 / 2, footerY + btnH / 2);
+            this.buttons.push({
+                x: curX,
+                y: footerY,
+                w: w4,
+                h: btnH,
+                onClick: () => {
+                    if (typeof this.onExit === 'function')
+                        this.onExit();
+                }
+            });
         } else {
             ctx.fillStyle = theme.btnBg;
             ctx.fillRect(cx - 175, footerY, 165, 42);
@@ -739,36 +825,120 @@ class BattleshipGame {
     }
 
 }
+
 registerGame({
     id: 'battleship',
     title: '⚓ Морской бой',
     config: {
-        mode: 2
+        customRules: 0,
+        gridSize: 10,
+        s4: 1,
+        s3: 2,
+        s2: 3,
+        s1: 4
     },
     presets: [{
             label: '⚡ Спринт (5×5)',
             values: {
-                mode: 0
+                customRules: 0,
+                gridSize: 5,
+                s4: 0,
+                s3: 1,
+                s2: 1,
+                s1: 1
             }
         }, {
             label: '🔥 Блиц (8×8)',
             values: {
-                mode: 1
+                customRules: 0,
+                gridSize: 8,
+                s4: 0,
+                s3: 1,
+                s2: 2,
+                s1: 3
             }
         }, {
             label: '⚓ Классика (10×10)',
             values: {
-                mode: 2
+                customRules: 0,
+                gridSize: 10,
+                s4: 1,
+                s3: 2,
+                s2: 3,
+                s1: 4
             }
         }
     ],
-    settingsFields: new Array(),
+    settingsFields: [{
+            key: 'customRules',
+            label: 'Свои правила',
+            type: 'toggle',
+            offLabel: 'Пресет',
+            onLabel: 'Настроить'
+        }, {
+            key: 'gridSize',
+            label: 'Размер поля',
+            min: 5,
+            max: 12,
+            visibleIf: function (c) {
+                return c.customRules === 1;
+            }
+        }, {
+            key: 's4',
+            label: '4-палубные линкоры',
+            min: 0,
+            max: function (c) {
+                if (c.gridSize < 6)
+                    return 0;
+                const budget = Math.floor((c.gridSize * c.gridSize) * 0.48);
+                const used = (c.s3 || 0) * 5 + (c.s2 || 0) * 4 + (c.s1 || 0) * 3;
+                return Math.max(0, Math.min(3, Math.floor((budget - used) / 6)));
+            },
+            visibleIf: function (c) {
+                return c.customRules === 1;
+            }
+        }, {
+            key: 's3',
+            label: '3-палубные крейсеры',
+            min: 0,
+            max: function (c) {
+                const budget = Math.floor((c.gridSize * c.gridSize) * 0.48);
+                const used = (c.s4 || 0) * 6 + (c.s2 || 0) * 4 + (c.s1 || 0) * 3;
+                return Math.max(0, Math.min(4, Math.floor((budget - used) / 5)));
+            },
+            visibleIf: function (c) {
+                return c.customRules === 1;
+            }
+        }, {
+            key: 's2',
+            label: '2-палубные эсминцы',
+            min: 0,
+            max: function (c) {
+                const budget = Math.floor((c.gridSize * c.gridSize) * 0.48);
+                const used = (c.s4 || 0) * 6 + (c.s3 || 0) * 5 + (c.s1 || 0) * 3;
+                return Math.max(0, Math.min(5, Math.floor((budget - used) / 4)));
+            },
+            visibleIf: function (c) {
+                return c.customRules === 1;
+            }
+        }, {
+            key: 's1',
+            label: '1-палубные катера',
+            min: 0,
+            max: function (c) {
+                const budget = Math.floor((c.gridSize * c.gridSize) * 0.48);
+                const used = (c.s4 || 0) * 6 + (c.s3 || 0) * 5 + (c.s2 || 0) * 4;
+                return Math.max(1, Math.min(6, Math.floor((budget - used) / 3)));
+            },
+            visibleIf: function (c) {
+                return c.customRules === 1;
+            }
+        }
+    ],
     getSummary: function (cfg) {
-        if (cfg.mode === 0)
-            return 'Спринт: поле 5×5 (3 корабля: 3-2-1)';
-        if (cfg.mode === 1)
-            return 'Блиц: поле 8×8 (6 кораблей: 3-2-2-1-1-1)';
-        return 'Классика: поле 10×10 (10 кораблей: 4-3-3-2-2-2-1-1-1-1)';
+        const totalShips = (cfg.s4 || 0) + (cfg.s3 || 0) + (cfg.s2 || 0) + (cfg.s1 || 0);
+        const prefix = cfg.customRules === 1 ? 'Свои правила: ' : '';
+        return prefix + 'поле ' + cfg.gridSize + '×' + cfg.gridSize + ' (кораблей: ' + totalShips + ')';
     },
     getRecord: function () {
         const w = localStorage.getItem('battleshipWins') || '0';
