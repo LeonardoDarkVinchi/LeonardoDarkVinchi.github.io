@@ -1,6 +1,6 @@
 const canvas = document.querySelector('#app');
 const ctx = canvas.getContext('2d');
-const APP_VERSION = 'v1.5.0';
+const APP_VERSION = 'v1.6.1';
 
 function drawRoundRectPath(x, y, w, h, r) {
     const radius = Math.min(r, w / 2, h / 2);
@@ -713,9 +713,13 @@ function drawSettings(theme) {
     });
 
     const hasPresets = selectedGame.presets && selectedGame.presets.length > 0;
+    const maxPerRow = 3;
+    const presetRows = hasPresets ? Math.ceil(selectedGame.presets.length / maxPerRow) : 0;
+    const presetsBlockH = presetRows > 0 ? (presetRows * 46 + 10) : 0;
+
     const rowStep = fields.length >= 5 ? 46 : (fields.length >= 4 ? 50 : 56);
-    const totalContentH = (hasPresets ? 52 : 0) + fields.length * rowStep + 68;
-    const topY = Math.max(85, Math.floor(cy - totalContentH / 2 - 20));
+    const totalContentH = presetsBlockH + fields.length * rowStep + 68;
+    const topY = Math.max(80, Math.floor(cy - totalContentH / 2 - 16));
 
     ctx.fillStyle = theme.text;
     ctx.font = 'bold 30px sans-serif';
@@ -725,16 +729,20 @@ function drawSettings(theme) {
     interactiveButtons = new Array();
 
     if (hasPresets) {
-        const presetW = 152;
+        const presetW = 160;
         const gap = 12;
-        const totalW = selectedGame.presets.length * presetW + (selectedGame.presets.length - 1) * gap;
-        const startX = cx - totalW / 2;
 
         selectedGame.presets.forEach(function (p, i) {
+            const row = Math.floor(i / maxPerRow);
+            const col = i % maxPerRow;
+            const itemsInThisRow = Math.min(maxPerRow, selectedGame.presets.length - row * maxPerRow);
+            const rowW = itemsInThisRow * presetW + (itemsInThisRow - 1) * gap;
+            const startX = cx - rowW / 2;
+
             const active = isPresetActive(cfg, p.values);
             interactiveButtons.push({
-                x: startX + i * (presetW + gap),
-                y: topY + 26,
+                x: startX + col * (presetW + gap),
+                y: topY + 26 + row * 46,
                 width: presetW,
                 height: 38,
                 text: p.label,
@@ -748,7 +756,7 @@ function drawSettings(theme) {
         });
     }
 
-    const startRowY = topY + (hasPresets ? 84 : 36);
+    const startRowY = topY + (hasPresets ? (30 + presetsBlockH) : 36);
 
     fields.forEach(function (field, idx) {
         const rowY = startRowY + idx * rowStep;
@@ -802,6 +810,9 @@ function drawSettings(theme) {
                 text: '',
                 onClick: function () {
                     cfg[field.key] = isOn ? 0 : 1;
+                    if (typeof field.onChange === 'function') {
+                        field.onChange(cfg);
+                    }
                     clampAll();
                 }
             });
