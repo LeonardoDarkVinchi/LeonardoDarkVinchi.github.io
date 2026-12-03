@@ -28,8 +28,18 @@
       window.GAMES_REGISTRY.push(gameDescriptor);
     };
   </script>
-
+  <!-- Модули / Библиотеки -->
   <script src="sound.js"></script>
+  <script src="./cardgames/card-engine.js"></script>
+  <script src="./extraction/extraction-textures.js"></script>
+  <script src="./extraction/extraction-sound.js"></script>
+  <script src="./extraction/extraction-data.js"></script>
+  <script src="./extraction/extraction-enemies.js"></script>
+  <script src="./extraction/extraction-world.js"></script>
+  <script src="./extraction/extraction-render2d.js"></script>
+  <script src="./extraction/extraction-raycast.js"></script>
+
+  <!-- Игры -->
   <script src="./minigames/minesweeper.js"></script>
   <script src="./minigames/snake.js"></script>
   <script src="./minigames/game2048.js"></script>
@@ -39,24 +49,17 @@
   <script src="./minigames/pacman.js"></script>
   <script src="./minigames/bomberman.js"></script>
   <script src="./minigames/wordle.js"></script>
-  <script src="./minigames/shooter.js"></script>
-  <script src="./extraction/extraction-textures.js"></script>
-  <script src="./extraction/extraction-sound.js"></script>
-  <script src="./extraction/extraction-data.js"></script>
-  <script src="./extraction/extraction-enemies.js"></script>
-  <script src="./extraction/extraction-world.js"></script>
-  <script src="./extraction/extraction-render2d.js"></script>
-  <script src="./extraction/extraction-raycast.js"></script>
   <script src="./extraction/extraction.js"></script>
+  <script src="./minigames/shooter.js"></script>
   <script src="./dooom/dooom.js"></script>
   <script src="./minigames/lines.js"></script>
   <script src="./minigames/battleship.js"></script>
   <script src="./minigames/pong_arkanoid.js"></script>
-  <script src="./cardgames/card-engine.js"></script>
   <script src="./cardgames/solitaire.js"></script>
   <script src="./cardgames/freecell.js"></script>
   <script src="./cardgames/spider.js"></script>
-  <!-- Сюда можно добавлять новые файлы игр, не трогая app.js -->
+
+  <!-- Основной "движок" -->
   <script src="app.js"></script>
 </body>
 </html>

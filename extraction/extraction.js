@@ -513,7 +513,7 @@ class ExtractionRPG {
             ctx.fillText('Урон: ' + item.power + '  |  Скор: ' + aps + '/с  |  Крит: ' + critPct + '%', tx + 10, ty + 42);
             ctx.fillStyle = '#94a3b8';
             ctx.fillText(classLabel + '  |  Дальн: ' + item.reach + 'м  |  ' + item.price + '💰', tx + 10, ty + 60);
-			
+
             if (hasModules) {
                 ctx.strokeStyle = '#334155';
                 ctx.beginPath();
@@ -1378,7 +1378,8 @@ class ExtractionRPG {
 }
 registerGame({
     id: 'extraction_rpg',
-    title: '⚔️ Extraction RPG',
+    title: '🔥 Пепельный рубеж',
+    version: 'v0.3.0',
     config: {
         viewMode: localStorage.getItem('extViewMode') === '3d' ? 1 : 0
     },

@@ -425,6 +425,7 @@ window.ExtractionRender2D = {
         const camX = p.x * s - cx;
         const camY = p.y * s - cy;
         const useTex = window.ExtractionTextures && window.ExtractionTextures.enabled;
+
         if (game.state === 'lobby') {
             ctx.fillStyle = theme.isDark ? '#070b14' : '#0f172a';
             ctx.fillRect(0, 0, game.canvas.width, game.canvas.height);
@@ -443,32 +444,54 @@ window.ExtractionRender2D = {
             const endCol = startCol + game.viewCols + 2;
             const startRow = Math.floor(camY / s) - 1;
             const endRow = startRow + game.viewRows + 2;
-            const groundTile = useTex ? window.ExtractionTextures.getGroundTile(s, theme.isDark) : null;
-            const treeSprite = useTex ? window.ExtractionTextures.getTreeSprite(s) : null;
-            const rockSprite = useTex ? window.ExtractionTextures.getRockSprite(s) : null;
+
             for (let r = startRow; r <= endRow; r++) {
                 for (let c = startCol; c <= endCol; c++) {
                     const sx = Math.floor(c * s - camX);
                     const sy = Math.floor(r * s - camY);
-                    if (useTex && groundTile) {
-                        ctx.drawImage(groundTile, sx, sy);
+                    const biome = window.ExtractionWorld.getBiomeAt(c, r);
+
+                    if (useTex) {
+                        const gTile = window.ExtractionTextures.getGroundTile(s, theme.isDark, biome);
+                        ctx.drawImage(gTile, sx, sy);
                     } else {
-                        ctx.strokeStyle = 'rgba(255, 255, 255, 0.03)';
+                        if (biome === 'winter') {
+                            ctx.fillStyle = theme.isDark ? '#cbd5e1' : '#e2e8f0';
+                            ctx.fillRect(sx, sy, s, s);
+                        } else if (biome === 'desert') {
+                            ctx.fillStyle = theme.isDark ? '#ca8a04' : '#eab308';
+                            ctx.fillRect(sx, sy, s, s);
+                        }
+                        ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
                         ctx.lineWidth = 1;
                         ctx.strokeRect(sx, sy, s, s);
                     }
+
                     const obs = window.ExtractionWorld.getObstacle(game, c, r);
                     if (obs === 'tree') {
-                        if (useTex && treeSprite)
-                            ctx.drawImage(treeSprite, sx, sy);
-                        else
+                        if (useTex) {
+                            ctx.drawImage(window.ExtractionTextures.getTreeSprite(s, biome), sx, sy);
+                        } else if (biome === 'desert') {
+                            ctx.fillStyle = '#15803d';
+                            ctx.beginPath();
+                            ctx.arc(sx + s / 2, sy + s / 2, s * 0.26, 0, Math.PI * 2);
+                            ctx.fill();
+                        } else {
                             this.drawTree(ctx, sx, sy, s);
+                            if (biome === 'winter') {
+                                ctx.fillStyle = '#ffffff';
+                                ctx.beginPath();
+                                ctx.arc(sx + s / 2 - 2, sy + s / 2 - 5, s * 0.24, 0, Math.PI * 2);
+                                ctx.fill();
+                            }
+                        }
                     } else if (obs === 'rock') {
-                        if (useTex && rockSprite)
-                            ctx.drawImage(rockSprite, sx, sy);
-                        else
+                        if (useTex) {
+                            ctx.drawImage(window.ExtractionTextures.getRockSprite(s, biome), sx, sy);
+                        } else {
                             this.drawRock(ctx, sx, sy, s);
-                    } else if (!useTex) {
+                        }
+                    } else if (!useTex && biome === 'forest') {
                         const decor = window.ExtractionWorld.getGroundDecor(game, c, r);
                         if (decor === 'grass') {
                             ctx.fillStyle = '#22543d';
@@ -485,6 +508,7 @@ window.ExtractionRender2D = {
             }
             this.drawCampStructures(game, camX, camY, timestamp, useTex, theme.isDark);
         }
+
         // Портал
         if (game.portal) {
             const px = game.portal.x * s - camX + s / 2;
@@ -507,6 +531,7 @@ window.ExtractionRender2D = {
                 ctx.fillRect(px - 30, py - 34, Math.floor(60 * ratio), 8);
             }
         }
+
         // Лут
         for (let i = 0; i < game.lootDrops.length; i++) {
             const drop = game.lootDrops[i];
@@ -527,6 +552,7 @@ window.ExtractionRender2D = {
                 ctx.fillText(drop.item.icon, lx, ly);
             }
         }
+
         // Снаряды игрока и врагов
         for (let i = 0; i < game.projectiles.length; i++) {
             const pr = game.projectiles[i];
@@ -541,19 +567,42 @@ window.ExtractionRender2D = {
             ctx.fillRect(-11, -2.5, 4, 5);
             ctx.restore();
         }
+
         for (let i = 0; i < game.enemyProjectiles.length; i++) {
             const ep = game.enemyProjectiles[i];
             const bx = ep.x * s - camX + s / 2;
             const by = ep.y * s - camY + s / 2;
-            ctx.save();
-            ctx.translate(bx, by);
-            ctx.rotate(ep.angle);
-            ctx.fillStyle = '#f8fafc';
-            ctx.fillRect(-9, -1.5, 18, 3);
-            ctx.fillStyle = '#94a3b8';
-            ctx.fillRect(6, -2.5, 4, 5);
-            ctx.restore();
+            if (ep.isCannonball) {
+                // Дымно-огненный след и круглое чугунное ядро с металлическим бликом
+                ctx.fillStyle = 'rgba(249, 115, 22, 0.35)';
+                ctx.beginPath();
+                ctx.arc(bx - Math.cos(ep.angle) * 6, by - Math.sin(ep.angle) * 6, 6, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#0f172a';
+                ctx.strokeStyle = '#475569';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.arc(bx, by, 6.5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = '#94a3b8';
+                ctx.beginPath();
+                ctx.arc(bx - 2, by - 2, 2, 0, Math.PI * 2);
+                ctx.fill();
+            } else {
+                ctx.save();
+                ctx.translate(bx, by);
+                ctx.rotate(ep.angle);
+                ctx.fillStyle = ep.isFrost ? '#38bdf8' : (ep.isVenom ? '#4ade80' : '#f8fafc');
+                ctx.fillRect(-9, -1.5, 18, 3);
+                ctx.fillStyle = '#94a3b8';
+                ctx.fillRect(6, -2.5, 4, 5);
+                ctx.restore();
+            }
         }
+
         // Враги и боссы
         let activeBoss = null;
         for (let i = 0; i < game.enemies.length; i++) {
@@ -567,6 +616,7 @@ window.ExtractionRender2D = {
                 window.ExtractionEnemies.drawEnemy(ctx, en, ex, ey);
             }
         }
+
         // Зона атаки игрока
         const px = cx + s / 2;
         const py = cy + s / 2;
@@ -602,7 +652,9 @@ window.ExtractionRender2D = {
                 ctx.stroke();
             }
         }
+
         this.drawPlayerWithWeapon(game, px, py);
+
         for (let i = 0; i < game.floatingTexts.length; i++) {
             const ft = game.floatingTexts[i];
             const fx = ft.x * s - camX + s / 2;
@@ -614,6 +666,7 @@ window.ExtractionRender2D = {
             ctx.fillText(ft.text, fx, fy);
         }
         ctx.globalAlpha = 1;
+
         if (game.state === 'raid') {
             const campAngle = Math.atan2(0 - p.y, 0 - p.x);
             this.drawCompassArrow(ctx, px, py, campAngle, 42, '#facc15', 8);

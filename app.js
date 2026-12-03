@@ -1,6 +1,6 @@
 const canvas = document.querySelector('#app');
 const ctx = canvas.getContext('2d');
-const APP_VERSION = 'v1.6.1';
+const APP_VERSION = 'v1.7.0';
 
 function drawRoundRectPath(x, y, w, h, r) {
     const radius = Math.min(r, w / 2, h / 2);
@@ -676,6 +676,15 @@ function drawSubmenu(theme) {
     interactiveButtons.forEach(function (btn) {
         drawButton(btn, theme);
     });
+
+    if (selectedGame && selectedGame.version) {
+        ctx.fillStyle = theme.subtext;
+        ctx.font = 'bold 13px monospace';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'bottom';
+        ctx.fillText(selectedGame.version, 20, canvas.height - 16);
+        ctx.textBaseline = 'alphabetic';
+    }
 }
 
 // 3. Экран настроек игры (с поддержкой стильных тумблеров 0|I для бинарных опций)

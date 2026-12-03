@@ -54,25 +54,18 @@ window.ExtractionRaycast = {
             const maxGx = Math.floor(px) + rad;
             const minGy = Math.floor(py) - rad;
             const maxGy = Math.floor(py) + rad;
-
             for (let gy = minGy; gy <= maxGy; gy++) {
                 for (let gx = minGx; gx <= maxGx; gx++) {
                     const obs = window.ExtractionWorld.getObstacle(game, gx, gy);
-                    if (obs === 'tree') {
+                    if (obs === 'tree' || obs === 'rock') {
+                        const biome = window.ExtractionWorld.getBiomeAt(gx, gy);
                         sprites.push({
                             x: gx,
                             y: gy,
-                            scale: 1.55,
-                            yOffset: -0.22,
-                            kind: 'tree'
-                        });
-                    } else if (obs === 'rock') {
-                        sprites.push({
-                            x: gx,
-                            y: gy,
-                            scale: 0.92,
-                            yOffset: 0.14,
-                            kind: 'rock'
+                            scale: obs === 'tree' ? 1.55 : 0.92,
+                            yOffset: obs === 'tree' ? -0.22 : 0.14,
+                            kind: obs,
+                            biome: biome
                         });
                     }
                 }
@@ -81,11 +74,18 @@ window.ExtractionRaycast = {
             // 3. Монстры и боссы
             for (let i = 0; i < game.enemies.length; i++) {
                 const en = game.enemies[i];
+                let spScale = 0.85;
+                if (en.isBoss) {
+                    spScale = en.typeId === 'pirate_ship' ? 1.85 : 1.35;
+                } else if (en.typeId === 'golem' || en.typeId === 'sandworm') {
+                    spScale = 1.05;
+                }
+
                 sprites.push({
                     x: en.x,
                     y: en.y,
-                    scale: en.isBoss ? 1.35 : (en.typeId === 'golem' ? 1.05 : 0.85),
-                    yOffset: en.isBoss ? -0.1 : 0.08,
+                    scale: spScale,
+                    yOffset: en.isBoss ? (en.typeId === 'pirate_ship' ? -0.32 : -0.1) : 0.08,
                     kind: 'enemy',
                     enemy: en
                 });
@@ -121,10 +121,11 @@ window.ExtractionRaycast = {
                 sprites.push({
                     x: ep.x,
                     y: ep.y,
-                    scale: 0.32,
+                    scale: ep.isCannonball ? 0.55 : 0.32,
                     yOffset: 0.05,
                     kind: 'proj',
-                    color: '#ef4444'
+                    isCannonball: Boolean(ep.isCannonball),
+                    color: ep.isFrost ? '#38bdf8' : (ep.isVenom ? '#4ade80' : '#ef4444')
                 });
             }
 
@@ -173,11 +174,20 @@ window.ExtractionRaycast = {
         const planeY = dirX * fovScale;
 
         // 1. Небо и луна
+        const playerBiome = isLobby ? 'forest' : window.ExtractionWorld.getBiomeAt(actor.x, actor.y);
         const skyGrad = ctx.createLinearGradient(0, 0, 0, halfH);
         if (isLobby) {
             skyGrad.addColorStop(0, '#050811');
             skyGrad.addColorStop(0.65, '#0f172a');
             skyGrad.addColorStop(1, '#1e293b');
+        } else if (playerBiome === 'winter') {
+            skyGrad.addColorStop(0, '#0c4a6e');
+            skyGrad.addColorStop(0.6, '#38bdf8');
+            skyGrad.addColorStop(1, '#bae6fd');
+        } else if (playerBiome === 'desert') {
+            skyGrad.addColorStop(0, '#78350f');
+            skyGrad.addColorStop(0.6, '#d97706');
+            skyGrad.addColorStop(1, '#fde68a');
         } else {
             skyGrad.addColorStop(0, '#040d0a');
             skyGrad.addColorStop(0.6, '#0b221a');
@@ -251,15 +261,26 @@ window.ExtractionRaycast = {
                         b = checker ? 38 : 31;
                     }
                 } else {
-                    const patch = Math.sin(cellX * 0.7 + cellY * 0.5 + game.raidSeed);
-                    if (patch > 0.65) {
-                        r = 22;
-                        g = 68;
-                        b = 48;
+                    const cellBiome = window.ExtractionWorld.getBiomeAt(cellX, cellY);
+                    if (cellBiome === 'winter') {
+                        r = checker ? 226 : 203;
+                        g = checker ? 232 : 213;
+                        b = checker ? 240 : 225;
+                    } else if (cellBiome === 'desert') {
+                        r = checker ? 234 : 202;
+                        g = checker ? 179 : 138;
+                        b = checker ? 8 : 4;
                     } else {
-                        r = checker ? 26 : 20;
-                        g = checker ? 54 : 44;
-                        b = checker ? 42 : 34;
+                        const patch = Math.sin(cellX * 0.7 + cellY * 0.5 + game.raidSeed);
+                        if (patch > 0.65) {
+                            r = 22;
+                            g = 68;
+                            b = 48;
+                        } else {
+                            r = checker ? 26 : 20;
+                            g = checker ? 54 : 44;
+                            b = checker ? 42 : 34;
+                        }
                     }
                 }
 
@@ -431,12 +452,12 @@ window.ExtractionRaycast = {
         const useTex = !window.ExtractionTextures || window.ExtractionTextures.enabled;
         if (sp.kind === 'tree') {
             if (window.ExtractionTextures && window.ExtractionTextures.get3DTreeSprite) {
-                const treeImg = window.ExtractionTextures.get3DTreeSprite(useTex);
+                const treeImg = window.ExtractionTextures.get3DTreeSprite(useTex, sp.biome);
                 ctx.drawImage(treeImg, cx - size / 2, topY, size, size);
             }
         } else if (sp.kind === 'rock') {
             if (window.ExtractionTextures && window.ExtractionTextures.get3DRockSprite) {
-                const rockImg = window.ExtractionTextures.get3DRockSprite(useTex);
+                const rockImg = window.ExtractionTextures.get3DRockSprite(useTex, sp.biome);
                 ctx.drawImage(rockImg, cx - size / 2, topY, size, size);
             }
         } else if (sp.kind === 'enemy') {
@@ -455,7 +476,7 @@ window.ExtractionRaycast = {
                      : window.ExtractionTextures.getFrontSchemaSprite(en.typeId, en.isElite, isFrozen);
                 ctx.drawImage(sprite, cx - size / 2, topY, size, size);
             }
-            if (!en.isBoss && dist < 12) {
+            if (!en.isBoss && dist < 12 && en.hp < en.maxHp) {
                 const hpW = Math.max(24, Math.floor(size * 0.75));
                 ctx.fillStyle = '#0f172a';
                 ctx.fillRect(cx - hpW / 2, topY - 10, hpW, 5);
@@ -526,10 +547,29 @@ window.ExtractionRaycast = {
                 ctx.textBaseline = 'alphabetic';
             }
         } else if (sp.kind === 'proj') {
-            ctx.fillStyle = sp.color;
-            ctx.beginPath();
-            ctx.arc(cx, cy, Math.max(4, size * 0.35), 0, Math.PI * 2);
-            ctx.fill();
+            if (sp.isCannonball) {
+                const rad = Math.max(7, size * 0.45);
+                // Тёмно-серый чугунный корпус ядра
+                ctx.fillStyle = '#0f172a';
+                ctx.beginPath();
+                ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Контур и металлический блик
+                ctx.strokeStyle = '#475569';
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+
+                ctx.fillStyle = '#94a3b8';
+                ctx.beginPath();
+                ctx.arc(cx - rad * 0.3, cy - rad * 0.3, rad * 0.3, 0, Math.PI * 2);
+                ctx.fill();
+            } else {
+                ctx.fillStyle = sp.color;
+                ctx.beginPath();
+                ctx.arc(cx, cy, Math.max(4, size * 0.35), 0, Math.PI * 2);
+                ctx.fill();
+            }
         } else if (sp.kind === 'portal') {
             ctx.strokeStyle = '#38bdf8';
             ctx.lineWidth = 4;

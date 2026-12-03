@@ -49,12 +49,24 @@ window.ExtractionEnemies = {
                 freeze: 0.5,
                 burn: 2.0
             }
+        },
+        elemental: {
+            id: 'elemental',
+            name: 'Элементаль',
+            statusMults: {
+                bleed: 0,
+                poison: 0,
+                freeze: 0.2,
+                burn: 1.8
+            }
         }
     },
     types: {
+        // --- ЛЕСНОЙ БИОМ (forest) ---
         goblin: {
             id: 'goblin',
             name: 'Гоблин',
+            biome: 'forest',
             enemyClass: 'humanoid',
             minZone: 0,
             weight: 55,
@@ -73,56 +85,13 @@ window.ExtractionEnemies = {
             goldBase: 8,
             dropChance: 0.45
         },
-        skeleton: {
-            id: 'skeleton',
-            name: 'Скелет-лучник',
-            enemyClass: 'undead',
-            minZone: 2,
-            weight: 35,
-            baseHp: 28,
-            hpPerZone: 14,
-            baseDmg: 9,
-            dmgPerZone: 4,
-            speed: 2.3,
-            radius: 13,
-            color: '#e2e8f0',
-            eliteColor: '#38bdf8',
-            isRanged: true,
-            preferredDist: 5.5,
-            attackRange: 8.5,
-            projSpeed: 8.5,
-            attackCd: 1750,
-            knockbackResist: 0.2,
-            goldBase: 14,
-            dropChance: 0.55
-        },
-        wolf: {
-            id: 'wolf',
-            enemyClass: 'beast',
-            name: 'Лютоволк',
-            minZone: 0,
-            weight: 45,
-            baseHp: 20,
-            hpPerZone: 10,
-            baseDmg: 8,
-            dmgPerZone: 3,
-            speed: 4.1,
-            radius: 12,
-            color: '#64748b',
-            eliteColor: '#1e293b',
-            isRanged: false,
-            attackRange: 1.0,
-            attackCd: 750,
-            knockbackResist: 0.1,
-            goldBase: 9,
-            dropChance: 0.45
-        },
         spider: {
             id: 'spider',
-            enemyClass: 'beast',
             name: 'Ядовитый паук',
+            biome: 'forest',
+            enemyClass: 'beast',
             minZone: 1,
-            weight: 35,
+            weight: 40,
             baseHp: 26,
             hpPerZone: 12,
             baseDmg: 7,
@@ -143,10 +112,11 @@ window.ExtractionEnemies = {
         },
         ent: {
             id: 'ent',
-            enemyClass: 'plant',
             name: 'Лесной Энт',
+            biome: 'forest',
+            enemyClass: 'plant',
             minZone: 2,
-            weight: 28,
+            weight: 30,
             baseHp: 72,
             hpPerZone: 28,
             baseDmg: 15,
@@ -162,17 +132,93 @@ window.ExtractionEnemies = {
             goldBase: 24,
             dropChance: 0.75
         },
+
+        // --- ЗИМНИЙ БИОМ (winter) ---
+        wolf: {
+            id: 'wolf',
+            name: 'Лютоволк',
+            biome: 'winter',
+            enemyClass: 'beast',
+            minZone: 0,
+            weight: 45,
+            baseHp: 24,
+            hpPerZone: 11,
+            baseDmg: 9,
+            dmgPerZone: 3,
+            speed: 4.15,
+            radius: 12,
+            color: '#64748b',
+            eliteColor: '#1e293b',
+            isRanged: false,
+            attackRange: 1.0,
+            attackCd: 750,
+            knockbackResist: 0.1,
+            goldBase: 12,
+            dropChance: 0.5
+        },
+        skeleton: {
+            id: 'skeleton',
+            name: 'Скелет-лучник',
+            biome: 'winter',
+            enemyClass: 'undead',
+            minZone: 0,
+            weight: 40,
+            baseHp: 30,
+            hpPerZone: 14,
+            baseDmg: 10,
+            dmgPerZone: 4,
+            speed: 2.35,
+            radius: 13,
+            color: '#e2e8f0',
+            eliteColor: '#38bdf8',
+            isRanged: true,
+            preferredDist: 5.5,
+            attackRange: 8.5,
+            projSpeed: 8.8,
+            attackCd: 1700,
+            knockbackResist: 0.2,
+            goldBase: 16,
+            dropChance: 0.6
+        },
+        ice_elemental: {
+            id: 'ice_elemental',
+            name: 'Ледяной элементаль',
+            biome: 'winter',
+            enemyClass: 'elemental',
+            minZone: 0,
+            weight: 35,
+            baseHp: 46,
+            hpPerZone: 18,
+            baseDmg: 11,
+            dmgPerZone: 4,
+            speed: 2.1,
+            radius: 15,
+            color: '#38bdf8',
+            eliteColor: '#818cf8',
+            isRanged: true,
+            isFrost: true,
+            preferredDist: 5.2,
+            attackRange: 8.5,
+            projSpeed: 9.2,
+            attackCd: 1650,
+            knockbackResist: 0.55,
+            goldBase: 22,
+            dropChance: 0.7
+        },
+
+        // --- ПУСТЫННЫЙ БИОМ (desert) ---
         golem: {
             id: 'golem',
             name: 'Каменный голем',
+            biome: 'desert',
             enemyClass: 'construct',
-            minZone: 3,
-            weight: 20,
+            minZone: 0,
+            weight: 30,
             baseHp: 85,
             hpPerZone: 32,
             baseDmg: 18,
             dmgPerZone: 6,
-            speed: 1.55,
+            speed: 1.6,
             radius: 18,
             color: '#78716c',
             eliteColor: '#a855f7',
@@ -182,6 +228,74 @@ window.ExtractionEnemies = {
             knockbackResist: 0.85,
             goldBase: 30,
             dropChance: 0.85
+        },
+        scorpion: {
+            id: 'scorpion',
+            name: 'Гигантский скорпион',
+            biome: 'desert',
+            enemyClass: 'beast',
+            minZone: 0,
+            weight: 45,
+            baseHp: 34,
+            hpPerZone: 14,
+            baseDmg: 12,
+            dmgPerZone: 4,
+            speed: 3.55,
+            radius: 14,
+            color: '#b45309',
+            eliteColor: '#dc2626',
+            isRanged: false,
+            isVenom: true,
+            attackRange: 1.15,
+            attackCd: 900,
+            knockbackResist: 0.25,
+            goldBase: 18,
+            dropChance: 0.6
+        },
+        sandworm: {
+            id: 'sandworm',
+            name: 'Песчаный червь',
+            biome: 'desert',
+            enemyClass: 'beast',
+            minZone: 0,
+            weight: 35,
+            baseHp: 56,
+            hpPerZone: 22,
+            baseDmg: 15,
+            dmgPerZone: 5,
+            speed: 2.5,
+            radius: 16,
+            color: '#d97706',
+            eliteColor: '#9333ea',
+            isRanged: false,
+            isBurrower: true,
+            attackRange: 1.25,
+            attackCd: 1150,
+            knockbackResist: 0.6,
+            goldBase: 24,
+            dropChance: 0.7
+        },
+        pirate: {
+            id: 'pirate',
+            name: 'Пустынный пират',
+            biome: 'summon_only',
+            enemyClass: 'humanoid',
+            minZone: 0,
+            weight: 0,
+            baseHp: 36,
+            hpPerZone: 12,
+            baseDmg: 13,
+            dmgPerZone: 4,
+            speed: 3.3,
+            radius: 13,
+            color: '#e11d48',
+            eliteColor: '#be123c',
+            isRanged: false,
+            attackRange: 1.05,
+            attackCd: 850,
+            knockbackResist: 0.15,
+            goldBase: 12,
+            dropChance: 0.45
         }
     },
     bossTypes: {
@@ -207,7 +321,7 @@ window.ExtractionEnemies = {
             id: 'lich',
             name: '🧙‍♂️ Древний Лич',
             enemyClass: 'undead',
-            baseHp: 310,
+            baseHp: 320,
             hpPerZone: 80,
             baseDmg: 18,
             dmgPerZone: 6,
@@ -222,6 +336,26 @@ window.ExtractionEnemies = {
             skillCd: 5500,
             knockbackResist: 0.85,
             goldBase: 110
+        },
+        pirate_ship: {
+            id: 'pirate_ship',
+            name: '⛵ Песчаный Галеон',
+            enemyClass: 'construct',
+            baseHp: 420,
+            hpPerZone: 95,
+            baseDmg: 22,
+            dmgPerZone: 6,
+            speed: 1.85,
+            radius: 36,
+            color: '#92400e',
+            isRanged: true,
+            preferredDist: 7.2,
+            attackRange: 12.0,
+            projSpeed: 10.5,
+            attackCd: 2100,
+            skillCd: 6500,
+            knockbackResist: 0.95,
+            goldBase: 140
         }
     },
     getStatusMultiplier: function (enemy, effectKey) {
@@ -231,27 +365,32 @@ window.ExtractionEnemies = {
         const mult = cls.statusMults[effectKey];
         return mult !== undefined ? mult : 1.0;
     },
-    pickTypeForZone: function (zoneLevel) {
+    pickTypeForZone: function (zoneLevel, biome) {
+        const targetBiome = biome || 'forest';
         const keys = Object.keys(this.types);
         const available = [];
         let totalWeight = 0;
         for (let i = 0; i < keys.length; i++) {
             const tpl = this.types[keys[i]];
-            if (zoneLevel >= tpl.minZone) {
+            if (tpl.biome === targetBiome && zoneLevel >= tpl.minZone) {
                 available.push(tpl);
                 totalWeight += tpl.weight;
             }
         }
+        if (available.length === 0)
+            return this.types.goblin;
+
         let roll = Math.random() * totalWeight;
         for (let i = 0; i < available.length; i++) {
             roll -= available[i].weight;
             if (roll <= 0)
                 return available[i];
         }
-        return this.types.goblin;
+        return available[0];
     },
-    createEnemy: function (x, y, zoneLevel) {
-        const tpl = this.pickTypeForZone(zoneLevel);
+    createEnemy: function (x, y, zoneLevel, biome) {
+        const tpl = this.pickTypeForZone(zoneLevel, biome);
+
         const isElite = Math.random() < Math.min(0.4, 0.08 + zoneLevel * 0.05);
         const eliteMult = isElite ? 1.55 : 1.0;
         const maxHp = Math.round((tpl.baseHp + zoneLevel * tpl.hpPerZone) * eliteMult);
@@ -270,7 +409,10 @@ window.ExtractionEnemies = {
             color: isElite ? tpl.eliteColor : tpl.color,
             isElite: isElite,
             isRanged: tpl.isRanged,
-            isVenom: Boolean(tpl.isVenom), // <-- Передаём флаг ядовитости из шаблона паука
+            isVenom: Boolean(tpl.isVenom),
+            isFrost: Boolean(tpl.isFrost),
+            isBurrower: Boolean(tpl.isBurrower),
+            burrowTimer: tpl.isBurrower ? 3500 : 0,
             preferredDist: tpl.preferredDist || 0,
             attackRange: tpl.attackRange,
             projSpeed: tpl.projSpeed || 8,
@@ -284,8 +426,46 @@ window.ExtractionEnemies = {
             statuses: {}
         };
     },
-    createBoss: function (x, y, zoneLevel) {
-        const tpl = zoneLevel >= 2 ? this.bossTypes.lich : this.bossTypes.goblin_king;
+    createCustomEnemy: function (typeId, x, y, zoneLevel) {
+        const tpl = this.types[typeId] || this.types.goblin;
+        const maxHp = tpl.baseHp + zoneLevel * tpl.hpPerZone;
+        const dmg = tpl.baseDmg + zoneLevel * tpl.dmgPerZone;
+        return {
+            typeId: tpl.id,
+            enemyClass: tpl.enemyClass || 'humanoid',
+            name: tpl.name,
+            x: x,
+            y: y,
+            hp: maxHp,
+            maxHp: maxHp,
+            dmg: dmg,
+            speed: tpl.speed,
+            radius: tpl.radius,
+            color: tpl.color,
+            isElite: false,
+            isRanged: tpl.isRanged,
+            isVenom: Boolean(tpl.isVenom),
+            isFrost: Boolean(tpl.isFrost),
+            preferredDist: tpl.preferredDist || 0,
+            attackRange: tpl.attackRange,
+            projSpeed: tpl.projSpeed || 8,
+            attackCd: tpl.attackCd,
+            knockbackResist: tpl.knockbackResist,
+            goldBase: tpl.goldBase,
+            dropChance: tpl.dropChance,
+            zoneLevel: zoneLevel,
+            aimAngle: 0,
+            attackTimer: 500,
+            statuses: {}
+        };
+    },
+    createBoss: function (x, y, zoneLevel, biome) {
+        const b = biome || 'forest';
+        let tpl = this.bossTypes.goblin_king;
+        if (b === 'winter')
+            tpl = this.bossTypes.lich;
+        else if (b === 'desert')
+            tpl = this.bossTypes.pirate_ship;
         const maxHp = tpl.baseHp + zoneLevel * tpl.hpPerZone;
         const dmg = tpl.baseDmg + zoneLevel * tpl.dmgPerZone;
         return {
@@ -325,6 +505,28 @@ window.ExtractionEnemies = {
         en.aimAngle = Math.atan2(dy, dx);
         if (en.attackTimer > 0)
             en.attackTimer = Math.max(0, en.attackTimer - dt);
+        // Способность Песчаного червя: подныривать под песок и выныривать рядом с жертвой
+        if (en.isBurrower && dist > 3.2 && dist < 10.5) {
+            en.burrowTimer -= dt;
+            if (en.burrowTimer <= 0) {
+                en.burrowTimer = 4200;
+                const emergeAngle = en.aimAngle + (Math.random() - 0.5) * 0.8;
+                const nx = game.player.x - Math.cos(emergeAngle) * 1.6;
+                const ny = game.player.y - Math.sin(emergeAngle) * 1.6;
+                if (game.canMoveTo(nx, ny) && !window.ExtractionWorld.isInsideCampBounds(Math.round(nx), Math.round(ny))) {
+                    en.x = nx;
+                    en.y = ny;
+                    game.floatingTexts.push({
+                        x: en.x,
+                        y: en.y - 0.7,
+                        text: '🪱 Вынырнул!',
+                        color: '#f59e0b',
+                        isCrit: false,
+                        life: 650
+                    });
+                }
+            }
+        }
         if (en.isRanged) {
             if (dist < 10.5) {
                 if (dist > en.preferredDist + 0.8) {
@@ -351,6 +553,8 @@ window.ExtractionEnemies = {
                         vy: Math.sin(en.aimAngle) * en.projSpeed,
                         angle: en.aimAngle,
                         dmg: en.dmg,
+                        isVenom: Boolean(en.isVenom),
+                        isFrost: Boolean(en.isFrost),
                         lifeDist: en.attackRange + 1.5
                     });
                 }
@@ -368,6 +572,19 @@ window.ExtractionEnemies = {
                 if (game.player.invulnTimer <= 0) {
                     game.player.hp -= en.dmg;
                     game.player.invulnTimer = 400;
+                    if (en.isVenom) {
+                        game.player.poisonTimer = 3000;
+                        game.player.poisonTick = 1000;
+                        game.player.poisonDmg = Math.max(2, Math.round(en.dmg * 0.35));
+                        game.floatingTexts.push({
+                            x: game.player.x,
+                            y: game.player.y - 0.8,
+                            text: '🦂 Яд скорпиона!',
+                            color: '#22c55e',
+                            isCrit: false,
+                            life: 700
+                        });
+                    }
                     if (typeof Sound !== 'undefined')
                         Sound.play('boom');
                     if (game.player.hp <= 0) {
@@ -426,8 +643,7 @@ window.ExtractionEnemies = {
                     const gx = boss.x + Math.cos(a) * 1.4;
                     const gy = boss.y + Math.sin(a) * 1.4;
                     if (game.canMoveTo(gx, gy)) {
-                        const guard = this.createEnemy(gx, gy, boss.zoneLevel);
-                        guard.typeId = 'goblin';
+                        const guard = this.createCustomEnemy('goblin', gx, gy, boss.zoneLevel);
                         guard.name = 'Телохранитель';
                         game.enemies.push(guard);
                     }
@@ -462,7 +678,7 @@ window.ExtractionEnemies = {
                             vy: Math.sin(a) * boss.projSpeed,
                             angle: a,
                             dmg: boss.dmg,
-                            isMagic: true,
+                            isFrost: true,
                             lifeDist: boss.attackRange + 1.5
                         });
                     }
@@ -478,11 +694,81 @@ window.ExtractionEnemies = {
                         game.floatingTexts.push({
                             x: boss.x,
                             y: boss.y - 0.8,
-                            text: '✨ Скачок!',
-                            color: '#c084fc',
+                            text: '✨ Ледяной скачок!',
+                            color: '#38bdf8',
                             isCrit: false,
                             life: 700
                         });
+                    }
+                }
+            }
+        } else if (boss.typeId === 'pirate_ship') {
+            // БОСС: ПЕСЧАНЫЙ ГАЛЕОН (барражирует по барханам, даёт пушечный залп и высаживает пиратов)
+            const angleToPlayer = Math.atan2(dy, dx);
+            // Корабль разворачивается бортом к игроку!
+            boss.aimAngle = angleToPlayer + Math.PI / 2;
+
+            if (dist < 16) {
+                if (dist > boss.preferredDist + 1.0) {
+                    const vx = (dx / dist) * boss.speed * speedMult * dtSec;
+                    const vy = (dy / dist) * boss.speed * speedMult * dtSec;
+                    if (game.canMoveTo(boss.x + vx, boss.y))
+                        boss.x += vx;
+                    if (game.canMoveTo(boss.x, boss.y + vy))
+                        boss.y += vy;
+                } else {
+                    // Движение вдоль курса корабля (галсами мимо игрока)
+                    const vx = Math.cos(boss.aimAngle) * boss.speed * 0.85 * speedMult * dtSec;
+                    const vy = Math.sin(boss.aimAngle) * boss.speed * 0.85 * speedMult * dtSec;
+                    if (game.canMoveTo(boss.x + vx, boss.y))
+                        boss.x += vx;
+                    if (game.canMoveTo(boss.x, boss.y + vy))
+                        boss.y += vy;
+                }
+
+                // Бортовой залп из 4 пушек вдоль корпуса корабля!
+                if (dist <= boss.attackRange && boss.attackTimer <= 0) {
+                    boss.attackTimer = boss.attackCd / speedMult;
+                    if (typeof Sound !== 'undefined')
+                        Sound.play('boom');
+                    const broadsideOffsets = [-0.75, -0.25, 0.25, 0.75];
+                    for (let c = 0; c < broadsideOffsets.length; c++) {
+                        const off = broadsideOffsets[c];
+                        const startX = boss.x + Math.cos(boss.aimAngle) * off + Math.cos(angleToPlayer) * 0.55;
+                        const startY = boss.y + Math.sin(boss.aimAngle) * off + Math.sin(angleToPlayer) * 0.55;
+                        const fireAngle = angleToPlayer + off * 0.14;
+                        game.enemyProjectiles.push({
+                            x: startX,
+                            y: startY,
+                            vx: Math.cos(fireAngle) * boss.projSpeed,
+                            vy: Math.sin(fireAngle) * boss.projSpeed,
+                            angle: fireAngle,
+                            dmg: boss.dmg,
+                            isCannonball: true,
+                            lifeDist: boss.attackRange + 2.0
+                        });
+                    }
+                }
+                // Навык: Абордажная команда (призыв 2 пустынных пиратов)
+                if (boss.skillTimer <= 0) {
+                    boss.skillTimer = boss.skillCd;
+                    if (typeof Sound !== 'undefined')
+                        Sound.play('flag');
+                    game.floatingTexts.push({
+                        x: boss.x,
+                        y: boss.y - 1.1,
+                        text: '🏴‍☠️ На абордаж!',
+                        color: '#f43f5e',
+                        isCrit: true,
+                        life: 950
+                    });
+                    for (let k = 0; k < 2; k++) {
+                        const a = boss.aimAngle + (k === 0 ? -1.2 : 1.2);
+                        const px = boss.x + Math.cos(a) * 1.8;
+                        const py = boss.y + Math.sin(a) * 1.8;
+                        if (game.canMoveTo(px, py)) {
+                            game.enemies.push(this.createCustomEnemy('pirate', px, py, boss.zoneLevel));
+                        }
                     }
                 }
             }
@@ -496,8 +782,7 @@ window.ExtractionEnemies = {
         const useTex = window.ExtractionTextures && window.ExtractionTextures.enabled;
         if (useTex) {
             const sprite = window.ExtractionTextures.getEnemySprite(en.typeId, en.isElite, isFrozen);
-            if (en.typeId !== 'golem')
-                ctx.rotate(en.aimAngle);
+            ctx.rotate(en.aimAngle);
             const scale = en.isElite ? 1.15 : 1.0;
             const drawSize = 48 * scale;
             ctx.drawImage(sprite, -drawSize / 2, -drawSize / 2, drawSize, drawSize);
@@ -507,75 +792,64 @@ window.ExtractionEnemies = {
             ctx.beginPath();
             ctx.arc(2, 3, en.radius, 0, Math.PI * 2);
             ctx.fill();
-            if (en.typeId === 'golem') {
-                ctx.fillStyle = isFrozen ? '#38bdf8' : en.color;
-                ctx.strokeStyle = '#1c1917';
-                ctx.lineWidth = 2;
+
+            if (en.typeId === 'ice_elemental') {
+                ctx.fillStyle = isFrozen ? '#bae6fd' : en.color;
                 ctx.beginPath();
-                for (let i = 0; i < 8; i++) {
-                    const a = (Math.PI * 2 * i) / 8;
-                    const rx = Math.cos(a) * en.radius;
-                    const ry = Math.sin(a) * en.radius;
-                    if (i === 0)
-                        ctx.moveTo(rx, ry);
-                    else
-                        ctx.lineTo(rx, ry);
-                }
+                ctx.moveTo(0, -en.radius - 3);
+                ctx.lineTo(en.radius + 3, 0);
+                ctx.lineTo(0, en.radius + 3);
+                ctx.lineTo(-en.radius - 3, 0);
                 ctx.closePath();
                 ctx.fill();
-                ctx.stroke();
-                ctx.fillStyle = isFrozen ? '#e0f2fe' : (en.isElite ? '#f0abfc' : '#f59e0b');
+                ctx.fillStyle = '#ffffff';
                 ctx.beginPath();
                 ctx.arc(0, 0, 5, 0, Math.PI * 2);
                 ctx.fill();
-            } else if (en.typeId === 'skeleton') {
+            } else if (en.typeId === 'scorpion') {
+                ctx.rotate(en.aimAngle);
+                ctx.fillStyle = isFrozen ? '#38bdf8' : en.color;
+                ctx.beginPath();
+                ctx.ellipse(0, 0, en.radius + 2, en.radius * 0.75, 0, 0, Math.PI * 2);
+                ctx.fill();
+                // Клешни и жало
+                ctx.beginPath();
+                ctx.arc(en.radius + 4, -6, 4, 0, Math.PI * 2);
+                ctx.arc(en.radius + 4, 6, 4, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#22c55e';
+                ctx.beginPath();
+                ctx.arc(-en.radius - 3, 0, 3.5, 0, Math.PI * 2);
+                ctx.fill();
+            } else if (en.typeId === 'sandworm') {
+                ctx.rotate(en.aimAngle);
+                ctx.fillStyle = isFrozen ? '#38bdf8' : '#92400e';
+                ctx.beginPath();
+                ctx.arc(-6, 0, en.radius * 0.7, 0, Math.PI * 2);
+                ctx.arc(0, 0, en.radius * 0.85, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = isFrozen ? '#7dd3fc' : en.color;
+                ctx.beginPath();
+                ctx.arc(6, 0, en.radius * 0.9, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#450a0a';
+                ctx.beginPath();
+                ctx.arc(10, 0, 5, 0, Math.PI * 2);
+                ctx.fill();
+            } else if (en.typeId === 'pirate') {
                 ctx.rotate(en.aimAngle);
                 ctx.fillStyle = isFrozen ? '#38bdf8' : en.color;
                 ctx.beginPath();
                 ctx.arc(0, 0, en.radius, 0, Math.PI * 2);
                 ctx.fill();
-                ctx.strokeStyle = '#a8a29e';
-                ctx.lineWidth = 2;
-                ctx.beginPath();
-                ctx.arc(8, 0, 11, -Math.PI * 0.45, Math.PI * 0.45);
-                ctx.stroke();
-            } else if (en.typeId === 'wolf') {
-                ctx.rotate(en.aimAngle);
+                ctx.fillStyle = '#0f172a';
+                ctx.fillRect(-5, -8, 10, 16);
+                ctx.fillStyle = '#e2e8f0';
+                ctx.fillRect(10, 4, 13, 3);
+            } else if (en.typeId === 'golem') {
                 ctx.fillStyle = isFrozen ? '#38bdf8' : en.color;
-                ctx.beginPath();
-                ctx.ellipse(0, 0, en.radius + 3, en.radius * 0.72, 0, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.beginPath();
-                ctx.moveTo(en.radius + 3, -4);
-                ctx.lineTo(en.radius + 10, 0);
-                ctx.lineTo(en.radius + 3, 4);
-                ctx.fill();
-            } else if (en.typeId === 'spider') {
-                ctx.rotate(en.aimAngle);
-                ctx.strokeStyle = isFrozen ? '#38bdf8' : '#14532d';
-                ctx.lineWidth = 2;
-                for (let l = -1; l <= 1; l += 2) {
-                    for (let k = -1; k <= 1; k++) {
-                        ctx.beginPath();
-                        ctx.moveTo(k * 3, 0);
-                        ctx.lineTo(k * 7, l * (en.radius + 5));
-                        ctx.stroke();
-                    }
-                }
-                ctx.fillStyle = isFrozen ? '#38bdf8' : en.color;
-                ctx.beginPath();
-                ctx.arc(-3, 0, en.radius * 0.85, 0, Math.PI * 2);
-                ctx.arc(6, 0, en.radius * 0.55, 0, Math.PI * 2);
-                ctx.fill();
-            } else if (en.typeId === 'ent') {
-                ctx.fillStyle = isFrozen ? '#38bdf8' : '#5c280a';
                 ctx.beginPath();
                 ctx.arc(0, 0, en.radius, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.fillStyle = isFrozen ? '#bae6fd' : en.color;
-                ctx.beginPath();
-                ctx.arc(-3, -4, en.radius * 0.65, 0, Math.PI * 2);
-                ctx.arc(4, 3, en.radius * 0.6, 0, Math.PI * 2);
                 ctx.fill();
             } else {
                 ctx.rotate(en.aimAngle);
@@ -583,32 +857,25 @@ window.ExtractionEnemies = {
                 ctx.beginPath();
                 ctx.arc(0, 0, en.radius, 0, Math.PI * 2);
                 ctx.fill();
-                ctx.beginPath();
-                ctx.moveTo(0, -en.radius);
-                ctx.lineTo(-4, -en.radius - 5);
-                ctx.lineTo(4, -en.radius + 1);
-                ctx.moveTo(0, en.radius);
-                ctx.lineTo(-4, en.radius + 5);
-                ctx.lineTo(4, en.radius - 1);
-                ctx.fill();
-                ctx.fillStyle = '#cbd5e1';
-                ctx.fillRect(10, 3, 10, 2.5);
             }
+            ctx.restore();
         }
-        ctx.restore();
-        const hpW = en.typeId === 'golem' ? 38 : 28;
+
+        const hpW = en.radius > 15 ? 38 : 28;
         const offsetTop = en.radius + 9;
-        ctx.fillStyle = '#0f172a';
-        ctx.fillRect(ex - hpW / 2, ey - offsetTop, hpW, 4);
-        ctx.fillStyle = '#f87171';
-        ctx.fillRect(ex - hpW / 2, ey - offsetTop, Math.max(0, Math.floor(hpW * (en.hp / en.maxHp))), 4);
+        if (en.hp < en.maxHp) {
+            const hpW = en.radius > 15 ? 38 : 28;
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(ex - hpW / 2, ey - offsetTop, hpW, 4);
+            ctx.fillStyle = '#f87171';
+            ctx.fillRect(ex - hpW / 2, ey - offsetTop, Math.max(0, Math.floor(hpW * (en.hp / en.maxHp))), 4);
+        }
         if (en.statuses) {
             const sKeys = Object.keys(en.statuses);
             if (sKeys.length > 0) {
                 let icons = '';
-                for (let k = 0; k < sKeys.length; k++) {
+                for (let k = 0; k < sKeys.length; k++)
                     icons += en.statuses[sKeys[k]].icon;
-                }
                 ctx.font = '11px sans-serif';
                 ctx.textAlign = 'center';
                 ctx.fillText(icons, ex, ey - offsetTop - 5);
@@ -620,14 +887,37 @@ window.ExtractionEnemies = {
         const useTex = window.ExtractionTextures && window.ExtractionTextures.enabled;
         ctx.save();
         ctx.translate(bx, by);
-        ctx.fillStyle = boss.typeId === 'lich' ? 'rgba(168, 85, 247, 0.25)' : 'rgba(239, 68, 68, 0.25)';
+        ctx.fillStyle = boss.typeId === 'lich' ? 'rgba(168, 85, 247, 0.25)' :
+            (boss.typeId === 'pirate_ship' ? 'rgba(245, 158, 11, 0.25)' : 'rgba(239, 68, 68, 0.25)');
         ctx.beginPath();
-        ctx.arc(0, 0, boss.radius + 9, 0, Math.PI * 2);
+        ctx.arc(0, 0, boss.radius + 10, 0, Math.PI * 2);
         ctx.fill();
         ctx.rotate(boss.aimAngle);
+
         if (useTex && window.ExtractionTextures.getBossSprite) {
             const sprite = window.ExtractionTextures.getBossSprite(boss.typeId, isFrozen);
-            ctx.drawImage(sprite, -36, -36, 72, 72);
+            const bSize = boss.typeId === 'pirate_ship' ? 112 : 76;
+            ctx.drawImage(sprite, -bSize / 2, -bSize / 2, bSize, bSize);
+        } else if (boss.typeId === 'pirate_ship') {
+            // Схематичный Пиратский корабль (вид сверху)
+            ctx.fillStyle = isFrozen ? '#0284c7' : '#78350f';
+            ctx.strokeStyle = '#facc15';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(32, 0);
+            ctx.lineTo(12, -16);
+            ctx.lineTo(-26, -14);
+            ctx.lineTo(-26, 14);
+            ctx.lineTo(12, 16);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // Белый парус и чёрный флаг
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillRect(-4, -20, 7, 40);
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(-14, -4, 10, 8);
         } else {
             ctx.fillStyle = isFrozen ? '#38bdf8' : boss.color;
             ctx.strokeStyle = '#facc15';
@@ -636,37 +926,15 @@ window.ExtractionEnemies = {
             ctx.arc(0, 0, boss.radius, 0, Math.PI * 2);
             ctx.fill();
             ctx.stroke();
-            if (boss.typeId === 'goblin_king') {
-                ctx.fillStyle = '#facc15';
-                ctx.beginPath();
-                ctx.moveTo(-6, -10);
-                ctx.lineTo(2, -16);
-                ctx.lineTo(8, -8);
-                ctx.lineTo(2, 0);
-                ctx.lineTo(8, 8);
-                ctx.lineTo(2, 16);
-                ctx.lineTo(-6, 10);
-                ctx.closePath();
-                ctx.fill();
-                ctx.fillStyle = '#e2e8f0';
-                ctx.fillRect(16, 4, 22, 5);
-            } else {
-                ctx.fillStyle = '#78350f';
-                ctx.fillRect(-10, 12, 34, 3);
-                ctx.fillStyle = '#c084fc';
-                ctx.beginPath();
-                ctx.arc(26, 13.5, 5, 0, Math.PI * 2);
-                ctx.fill();
-            }
         }
         ctx.restore();
+
         if (boss.statuses) {
             const sKeys = Object.keys(boss.statuses);
             if (sKeys.length > 0) {
                 let icons = '';
-                for (let k = 0; k < sKeys.length; k++) {
+                for (let k = 0; k < sKeys.length; k++)
                     icons += boss.statuses[sKeys[k]].icon;
-                }
                 ctx.font = '13px sans-serif';
                 ctx.textAlign = 'center';
                 ctx.fillText(icons, bx, by - boss.radius - 10);
@@ -682,7 +950,7 @@ window.ExtractionEnemies = {
         const barY = 112;
         ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
         ctx.fillRect(barX, barY, barW, barH);
-        ctx.fillStyle = boss.typeId === 'lich' ? '#9333ea' : '#dc2626';
+        ctx.fillStyle = boss.typeId === 'lich' ? '#9333ea' : (boss.typeId === 'pirate_ship' ? '#d97706' : '#dc2626');
         ctx.fillRect(barX, barY, Math.max(0, Math.floor(barW * (boss.hp / boss.maxHp))), barH);
         ctx.strokeStyle = '#facc15';
         ctx.lineWidth = 1.5;

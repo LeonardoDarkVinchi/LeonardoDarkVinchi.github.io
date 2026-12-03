@@ -33,6 +33,7 @@ window.ExtractionWorld = {
             invulnTimer: 0,
             poisonTimer: 0,
             poisonTick: 0,
+            slowTimer: 0,
             poisonDmg: 0
         };
         game.recalcPlayerStats();
@@ -134,6 +135,20 @@ window.ExtractionWorld = {
 
     isInsideCampBounds: function (gx, gy) {
         return gx >= -7 && gx <= 7 && gy >= 0 && gy <= 10;
+    },
+
+    getBiomeAt: function (gx, gy) {
+        const dist = Math.hypot(gx, gy);
+        if (dist < 56)
+            return 'forest';
+
+        if (gy < -Math.abs(gx) * 0.65)
+            return 'winter';
+
+        if (gy > Math.abs(gx) * 0.65)
+            return 'desert';
+
+        return 'forest';
     },
 
     // Единая проверка препятствий для всего мира (лагерь + пустошь)
@@ -239,6 +254,9 @@ window.ExtractionWorld = {
     // Единое управление движением и поворотом (2D и 3D от 1-го лица)
     updatePlayerMovement: function (game, dtSec) {
         const p = game.player;
+        if (p.slowTimer > 0)
+            p.slowTimer = Math.max(0, p.slowTimer - dtSec * 1000);
+        const slowMult = p.slowTimer > 0 ? 0.55 : 1.0;
 
         if (game.isFirstPerson) {
             let turn = 0;
@@ -273,7 +291,7 @@ window.ExtractionWorld = {
                 dx /= len;
                 dy /= len;
 
-                const step = p.speed * dtSec;
+                const step = p.speed * slowMult * dtSec;
                 if (this.canMoveTo(game, p.x + dx * step, p.y))
                     p.x += dx * step;
                 if (this.canMoveTo(game, p.x, p.y + dy * step))
@@ -299,7 +317,7 @@ window.ExtractionWorld = {
                 const len = Math.hypot(dx, dy);
                 dx /= len;
                 dy /= len;
-                const step = p.speed * dtSec;
+                const step = p.speed * slowMult * dtSec;
                 if (this.canMoveTo(game, p.x + dx * step, p.y))
                     p.x += dx * step;
                 if (this.canMoveTo(game, p.x, p.y + dy * step))
@@ -538,24 +556,41 @@ window.ExtractionWorld = {
         if (this.getObstacle(game, ex, ey) !== null)
             return;
         const zoneLevel = Math.floor(Math.hypot(ex, ey) / 14);
-        game.enemies.push(window.ExtractionEnemies.createEnemy(ex, ey, zoneLevel));
+        const biome = this.getBiomeAt(ex, ey);
+        game.enemies.push(window.ExtractionEnemies.createEnemy(ex, ey, zoneLevel, biome));
+
     },
     spawnBoss: function (game) {
         const angle = game.player.aimAngle;
         const dist = 8.5;
         let bx = Math.round(game.player.x + Math.cos(angle) * dist);
         let by = Math.round(game.player.y + Math.sin(angle) * dist);
-        if (this.isInsideCampBounds(bx, by) || by > -3) {
-            by = -10;
+
+        // Если точка по взгляду попала внутрь лагеря — спавним с противоположной стороны от лагеря
+        if (this.isInsideCampBounds(bx, by)) {
+            bx = Math.round(game.player.x - Math.cos(angle) * dist);
+            by = Math.round(game.player.y - Math.sin(angle) * dist);
         }
-        for (let r = 0; r <= 4; r++) {
-            if (this.getObstacle(game, bx + r, by) === null && !this.isInsideCampBounds(bx + r, by)) {
-                bx += r;
-                break;
+
+        // Ищем ближайшую свободную клетку без деревьев/камней и вне лагеря
+        let foundSpot = false;
+        for (let rad = 0; rad <= 5 && !foundSpot; rad++) {
+            for (let dy = -rad; dy <= rad && !foundSpot; dy++) {
+                for (let dx = -rad; dx <= rad && !foundSpot; dx++) {
+                    const cx = bx + dx;
+                    const cy = by + dy;
+                    if (!this.isInsideCampBounds(cx, cy) && this.getObstacle(game, cx, cy) === null) {
+                        bx = cx;
+                        by = cy;
+                        foundSpot = true;
+                    }
+                }
             }
         }
+
         const zoneLevel = Math.floor(Math.hypot(bx, by) / 14);
-        game.enemies.push(window.ExtractionEnemies.createBoss(bx, by, zoneLevel));
+        const biome = this.getBiomeAt(bx, by);
+        game.enemies.push(window.ExtractionEnemies.createBoss(bx, by, zoneLevel, biome));
         game.bossSpawned = true;
         game.floatingTexts.push({
             x: game.player.x,
@@ -599,6 +634,7 @@ window.ExtractionWorld = {
                 }
             }
         }
+
         if (game.dummy.hitAnim > 0)
             game.dummy.hitAnim = Math.max(0, game.dummy.hitAnim - dt);
         // Обновление статусов на чучеле
@@ -680,7 +716,7 @@ window.ExtractionWorld = {
         }
         // --- ЛОГИКА РЕЙДА ---
         game.raidTime += dt;
-        if (p.y > 0.65 && p.x >= -1.4 && p.x <= 1.4) {
+        if (p.y > 0.65 && p.y < 2.2 && p.x >= -1.4 && p.x <= 1.4) {
             game.completeExtraction(true);
             return;
         }
@@ -759,20 +795,32 @@ window.ExtractionWorld = {
                     }
                 }
                 game.enemyProjectiles.splice(i, 1);
+                if (ep.isVenom) {
+                    p.poisonTimer = 3000;
+                    p.poisonTick = 1000;
+                    p.poisonDmg = Math.max(2, Math.round(ep.dmg * 0.35));
+                    game.floatingTexts.push({
+                        x: p.x,
+                        y: p.y - 0.8,
+                        text: '🧪 Отравление!',
+                        color: '#22c55e',
+                        isCrit: false,
+                        life: 700
+                    });
+                }
+                if (ep.isFrost) {
+                    p.slowTimer = 2500;
+                    game.floatingTexts.push({
+                        x: p.x,
+                        y: p.y - 0.8,
+                        text: '❄️ Обморожение!',
+                        color: '#38bdf8',
+                        isCrit: false,
+                        life: 700
+                    });
+                }
             }
-            if (ep.isVenom) {
-                p.poisonTimer = 3000;
-                p.poisonTick = 1000;
-                p.poisonDmg = Math.max(2, Math.round(ep.dmg * 0.35));
-                game.floatingTexts.push({
-                    x: p.x,
-                    y: p.y - 0.8,
-                    text: '🧪 Отравление!',
-                    color: '#22c55e',
-                    isCrit: false,
-                    life: 700
-                });
-            }
+
         }
         while (game.enemies.length < 11) {
             this.spawnEnemyAroundPlayer(game);
