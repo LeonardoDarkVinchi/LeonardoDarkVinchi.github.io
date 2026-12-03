@@ -58,6 +58,9 @@ class SpiderGame extends BaseCardGame {
         this.dragState = null;
         this.notice = null;
         this.isWon = false;
+        this.flyingCards = [];
+        this.pendingFlights = [];
+        this.flightSpawnTimer = 0;
     }
 
     saveHistory() {
@@ -79,6 +82,9 @@ class SpiderGame extends BaseCardGame {
     }
 
     undoMove() {
+        if (this.flyingCards.length > 0 || this.pendingFlights.length > 0)
+            return;
+
         if (this.history.length === 0 || this.isWon)
             return;
         const prev = this.history.pop();
@@ -135,8 +141,34 @@ class SpiderGame extends BaseCardGame {
             const slice = pile.slice(startIdx);
             if (slice[0].rank === 13 && this.isSameSuitRun(slice)) {
                 const suitId = slice[0].suit;
+                // Слот назначения в верхнем ряду (с учётом уже собранных и находящихся в полёте мастей)
+                const targetSlot = this.completedSuits.length + this.pendingFlights.filter(function (p) {
+                    return p.isLastInSet;
+                }).length;
+                const endX = this.boardX + targetSlot * Math.round(this.cardW * 0.45);
+                const endY = this.topRowY;
+
+                const startX = this.boardX + c * (this.cardW + this.colGap);
+                let baseStartY = this.tableauY;
+                for (let i = 0; i < startIdx; i++) {
+                    baseStartY += pile[i].faceUp ? this.faceUpOffset : this.faceDownOffset;
+                }
+
+                // Запускаем карты в полёт от Туза (нижняя) до Короля (верхняя) с шагом 45 мс
+                for (let k = 12; k >= 0; k--) {
+                    const cardObj = slice[k];
+                    this.pendingFlights.push({
+                        card: cardObj,
+                        suitId: suitId,
+                        isLastInSet: (k === 0), // Король летит последним и фиксирует собранную масть
+                        startX: startX,
+                        startY: baseStartY + k * this.faceUpOffset,
+                        endX: endX,
+                        endY: endY
+                    });
+                }
+
                 pile.splice(startIdx, 13);
-                this.completedSuits.push(suitId);
                 this.score += 100;
                 foundAny = true;
             }
@@ -144,14 +176,54 @@ class SpiderGame extends BaseCardGame {
 
         if (foundAny) {
             this.revealTopCards();
-            if (typeof Sound !== 'undefined')
-                Sound.play('eat');
-            if (this.completedSuits.length === 8 && !this.isWon) {
-                this.isWon = true;
-                this.wins++;
-                localStorage.setItem(this.recordKey, String(this.wins));
-                if (typeof Sound !== 'undefined')
-                    Sound.play('win');
+            this.flightSpawnTimer = 0;
+        }
+    }
+
+    updateAnimations(dt) {
+        // 1. Поочерёдный запуск карт из очереди в полёт
+        if (this.pendingFlights.length > 0) {
+            this.flightSpawnTimer -= dt;
+            if (this.flightSpawnTimer <= 0) {
+                const item = this.pendingFlights.shift();
+                item.progress = 0;
+                this.flyingCards.push(item);
+                if (item.kind === 'deal' && typeof Sound !== 'undefined') {
+                    Sound.play('open');
+                }
+                this.flightSpawnTimer = item.kind === 'deal' ? 55 : 45;
+            }
+        }
+
+        // 2. Обновление полёта карт
+        for (let i = this.flyingCards.length - 1; i >= 0; i--) {
+            const fc = this.flyingCards[i];
+            fc.progress += dt / (fc.kind === 'deal' ? 210 : 240);
+
+            if (fc.progress >= 1) {
+                this.flyingCards.splice(i, 1);
+
+                if (fc.kind === 'deal') {
+                    // Карта долетела до своего столбца
+                    this.tableau[fc.targetCol].push(fc.card);
+                    if (fc.isLastInDeal) {
+                        this.checkCompletedSequences();
+                    }
+                } else {
+                    // Карта долетела в верхний слот собранной масти
+                    if (typeof Sound !== 'undefined')
+                        Sound.play('eat');
+                    if (fc.isLastInSet) {
+                        this.completedSuits.push(fc.suitId);
+                        if (this.completedSuits.length === 8 && !this.isWon) {
+                            this.isWon = true;
+                            this.wins++;
+                            localStorage.setItem(this.recordKey, String(this.wins));
+                            if (typeof Sound !== 'undefined')
+                                Sound.play('win');
+                        }
+                    }
+                }
             }
         }
     }
@@ -159,8 +231,9 @@ class SpiderGame extends BaseCardGame {
     dealRowFromStock() {
         if (this.isWon || this.stock.length === 0)
             return;
+        if (this.flyingCards.length > 0 || this.pendingFlights.length > 0)
+            return;
 
-        // По правилам «Паука» нельзя раздавать новый ряд, если на столе есть пустой столбец (когда карт >= 10)
         if (this.tableau.some(function (col) {
                 return col.length === 0;
             })) {
@@ -176,19 +249,39 @@ class SpiderGame extends BaseCardGame {
         this.saveHistory();
         this.selected = null;
 
+        const dealsLeft = Math.ceil(this.stock.length / 10);
+        const startX = this.boardX + this.boardW - this.cardW - (dealsLeft - 1) * 14;
+        const startY = this.topRowY;
+
         for (let c = 0; c < 10; c++) {
             if (this.stock.length === 0)
                 break;
             const card = this.stock.pop();
             card.faceUp = true;
-            this.tableau[c].push(card);
+
+            // Вычисляем целевую позицию низа c-го столбца
+            const pile = this.tableau[c];
+            const endX = this.boardX + c * (this.cardW + this.colGap);
+            let endY = this.tableauY;
+            for (let i = 0; i < pile.length; i++) {
+                endY += pile[i].faceUp ? this.faceUpOffset : this.faceDownOffset;
+            }
+
+            this.pendingFlights.push({
+                kind: 'deal',
+                card: card,
+                targetCol: c,
+                isLastInDeal: (c === 9 || this.stock.length === 0),
+                startX: startX,
+                startY: startY,
+                endX: endX,
+                endY: endY
+            });
         }
 
         this.moves++;
         this.score = Math.max(0, this.score - 1);
-        if (typeof Sound !== 'undefined')
-            Sound.play('open');
-        this.checkCompletedSequences();
+        this.flightSpawnTimer = 0;
     }
 
     executeMove(sourceCol, sourceIndex, targetCol) {
@@ -264,6 +357,9 @@ class SpiderGame extends BaseCardGame {
     }
 
     onDragStart(mx, my) {
+        if (this.flyingCards.length > 0 || this.pendingFlights.length > 0)
+            return null;
+
         const hit = this.hitTest(mx, my);
         if (!hit || hit.zone !== 'tableau' || hit.index < 0)
             return null;
@@ -301,6 +397,9 @@ class SpiderGame extends BaseCardGame {
     }
 
     onBoardClick(mx, my) {
+        if (this.flyingCards.length > 0 || this.pendingFlights.length > 0)
+            return;
+
         const hit = this.hitTest(mx, my);
         if (!hit) {
             this.selected = null;
@@ -342,7 +441,15 @@ class SpiderGame extends BaseCardGame {
             this.dealRowFromStock();
     }
 
-    draw(theme) {
+    draw(theme, timestamp) {
+        timestamp = timestamp || performance.now();
+        if (!this.lastTime)
+            this.lastTime = timestamp;
+        const dt = Math.min(50, timestamp - this.lastTime);
+        this.lastTime = timestamp;
+
+        this.updateAnimations(dt);
+
         const ctx = this.ctx;
         const cx = this.canvas.width / 2;
         const CE = window.CardEngine;
@@ -420,6 +527,15 @@ class SpiderGame extends BaseCardGame {
 
         // 4. Перетаскиваемая стопка поверх стола
         this.renderDraggedCards();
+        // 4.5. Летящие карты при сборе полной масти (K..A)
+        for (let i = 0; i < this.flyingCards.length; i++) {
+            const fc = this.flyingCards[i];
+            const t = Math.min(1, fc.progress);
+            const easeT = 1 - Math.pow(1 - t, 3);
+            const curX = fc.startX + (fc.endX - fc.startX) * easeT;
+            const curY = fc.startY + (fc.endY - fc.startY) * easeT;
+            CE.drawCard(ctx, fc.card, curX, curY, this.cardW, this.cardH, false);
+        }
 
         // 5. Нижняя панель кнопок
         this.renderFooterButtons(theme);

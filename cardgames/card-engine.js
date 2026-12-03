@@ -25,7 +25,7 @@ window.CardEngine = {
     // Создаёт и тасует колоду (поддерживает 1 или 2 колоды, а также выбор мастей для "Паука")
     createShuffledDeck: function (decksCount, customSuits) {
         const count = decksCount || 1;
-        const suitList = customSuits || new Array(0, 1, 2, 3);
+        const suitList = (customSuits && customSuits.length > 0) ? customSuits : [0, 1, 2, 3];
         const deck = new Array();
 
         for (let d = 0; d < count; d++) {

@@ -48,6 +48,9 @@ class SolitaireGame extends BaseCardGame {
         this.selected = null;
         this.dragState = null;
         this.isWon = false;
+        this.autoCollecting = false;
+        this.autoTimer = 0;
+        this.flyingCards = [];
     }
 
     saveHistory() {
@@ -75,8 +78,9 @@ class SolitaireGame extends BaseCardGame {
     }
 
     undoMove() {
-        if (this.history.length === 0 || this.isWon)
+        if (this.history.length === 0 || this.isWon || this.autoCollecting || this.flyingCards.length > 0)
             return;
+
         const prev = this.history.pop();
         this.stock = prev.stock;
         this.waste = prev.waste;
@@ -121,11 +125,25 @@ class SolitaireGame extends BaseCardGame {
     }
 
     canMoveToFoundation(card, fIdx) {
-        const pile = this.foundations[fIdx];
-        if (pile.length === 0)
-            return card.rank === 1;
-        const top = pile[pile.length - 1];
-        return top.suit === card.suit && card.rank === top.rank + 1;
+        // Проверяем, не летит ли прямо сейчас карта в эту же стопку
+        let topCard = null;
+        if (this.flyingCards && this.flyingCards.length > 0) {
+            for (let i = this.flyingCards.length - 1; i >= 0; i--) {
+                if (this.flyingCards[i].targetFoundation === fIdx) {
+                    topCard = this.flyingCards[i].card;
+                    break;
+                }
+            }
+        }
+
+        if (!topCard) {
+            const pile = this.foundations[fIdx];
+            if (pile.length === 0)
+                return card.rank === 1;
+            topCard = pile[pile.length - 1];
+        }
+
+        return topCard.suit === card.suit && card.rank === topCard.rank + 1;
     }
 
     canMoveToTableau(card, colIdx) {
@@ -161,6 +179,8 @@ class SolitaireGame extends BaseCardGame {
     }
 
     canAutoComplete() {
+        if (this.autoCollecting || this.flyingCards.length > 0)
+            return false;
         if (this.isWon || this.stock.length > 0 || this.waste.length > 0)
             return false;
         for (let c = 0; c < 7; c++) {
@@ -173,28 +193,78 @@ class SolitaireGame extends BaseCardGame {
     }
 
     runAutoComplete() {
-        if (!this.canAutoComplete())
+        if (!this.canAutoComplete() || this.autoCollecting)
             return;
         this.saveHistory();
-        let moved = true;
-        while (moved) {
-            moved = false;
-            for (let c = 0; c < 7; c++) {
-                const pile = this.tableau[c];
-                if (pile.length === 0)
-                    continue;
-                const top = pile[pile.length - 1];
-                for (let f = 0; f < 4; f++) {
-                    if (this.canMoveToFoundation(top, f)) {
-                        this.foundations[f].push(pile.pop());
-                        this.moves++;
-                        moved = true;
-                        break;
+        this.selected = null;
+        this.autoCollecting = true;
+        this.autoTimer = 0;
+    }
+
+    launchNextAutoCard() {
+        for (let c = 0; c < 7; c++) {
+            const pile = this.tableau[c];
+            if (pile.length === 0)
+                continue;
+            const top = pile[pile.length - 1];
+
+            for (let f = 0; f < 4; f++) {
+                if (this.canMoveToFoundation(top, f)) {
+                    // Вычисляем точные экранные координаты старта (в столбце) и финиша (в доме)
+                    const startX = this.boardX + c * (this.cardW + this.colGap);
+                    let startY = this.tableauY;
+                    for (let i = 0; i < pile.length - 1; i++) {
+                        startY += pile[i].faceUp ? this.faceUpOffset : this.faceDownOffset;
                     }
+
+                    const endX = this.boardX + (3 + f) * (this.cardW + this.colGap);
+                    const endY = this.topRowY;
+
+                    const card = pile.pop();
+                    this.moves++;
+                    this.flyingCards.push({
+                        card: card,
+                        targetFoundation: f,
+                        startX: startX,
+                        startY: startY,
+                        endX: endX,
+                        endY: endY,
+                        progress: 0
+                    });
+                    return true;
                 }
             }
         }
-        this.checkWin();
+        return false;
+    }
+
+    updateAutoAnimations(dt) {
+        // 1. Запуск следующей карты каждые 75 мс
+        if (this.autoCollecting) {
+            this.autoTimer -= dt;
+            if (this.autoTimer <= 0) {
+                const launched = this.launchNextAutoCard();
+                if (launched) {
+                    this.autoTimer = 75;
+                } else if (this.flyingCards.length === 0) {
+                    this.autoCollecting = false;
+                }
+            }
+        }
+
+        // 2. Обновление полёта карт в «дом»
+        for (let i = this.flyingCards.length - 1; i >= 0; i--) {
+            const fc = this.flyingCards[i];
+            fc.progress += dt / 230; // 230 мс на плавный перелёт одной карты
+
+            if (fc.progress >= 1) {
+                this.foundations[fc.targetFoundation].push(fc.card);
+                this.flyingCards.splice(i, 1);
+                if (typeof Sound !== 'undefined')
+                    Sound.play('eat');
+                this.checkWin();
+            }
+        }
     }
 
     tryAutoSendToFoundation(source) {
@@ -337,6 +407,9 @@ class SolitaireGame extends BaseCardGame {
 
     // Хуки базового движка BaseCardGame
     onDragStart(mx, my) {
+        if (this.autoCollecting || this.flyingCards.length > 0)
+            return null; // (в onBoardClick просто return;)
+
         const hit = this.hitTest(mx, my);
         if (!hit)
             return null;
@@ -409,6 +482,9 @@ class SolitaireGame extends BaseCardGame {
         }
     }
     onBoardClick(mx, my) {
+        if (this.autoCollecting || this.flyingCards.length > 0)
+            return null; // (в onBoardClick просто return;)
+
         const hit = this.hitTest(mx, my);
         if (!hit) {
             this.selected = null;
@@ -467,7 +543,15 @@ class SolitaireGame extends BaseCardGame {
         else if (k === ' ')
             this.drawFromStock();
     }
-    draw(theme) {
+    draw(theme, timestamp) {
+        timestamp = timestamp || performance.now();
+        if (!this.lastTime)
+            this.lastTime = timestamp;
+        const dt = Math.min(50, timestamp - this.lastTime);
+        this.lastTime = timestamp;
+
+        this.updateAutoAnimations(dt);
+
         const ctx = this.ctx;
         const cx = this.canvas.width / 2;
         const CE = window.CardEngine;
@@ -539,6 +623,15 @@ class SolitaireGame extends BaseCardGame {
         }
         // 5. Перетаскиваемая стопка поверх стола
         this.renderDraggedCards();
+        // 5.5. Отрисовка летящих карт при автосборе
+        for (let i = 0; i < this.flyingCards.length; i++) {
+            const fc = this.flyingCards[i];
+            const t = Math.min(1, fc.progress);
+            const easeT = 1 - Math.pow(1 - t, 3);
+            const curX = fc.startX + (fc.endX - fc.startX) * easeT;
+            const curY = fc.startY + (fc.endY - fc.startY) * easeT;
+            CE.drawCard(ctx, fc.card, curX, curY, this.cardW, this.cardH, false);
+        }
         // 6. Нижние кнопки
         const extraBtns = new Array();
         if (this.canAutoComplete()) {

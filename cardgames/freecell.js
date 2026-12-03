@@ -50,6 +50,9 @@ class FreeCellGame extends BaseCardGame {
         this.selected = null;
         this.dragState = null;
         this.isWon = false;
+        this.autoCollecting = false;
+        this.autoTimer = 0;
+        this.flyingCards = new Array();
     }
 
     saveHistory() {
@@ -74,7 +77,7 @@ class FreeCellGame extends BaseCardGame {
     }
 
     undoMove() {
-        if (this.history.length === 0 || this.isWon)
+        if (this.history.length === 0 || this.isWon || this.autoCollecting || this.flyingCards.length > 0)
             return;
         const prev = this.history.pop();
         this.freeCells = prev.freeCells;
@@ -117,11 +120,24 @@ class FreeCellGame extends BaseCardGame {
     }
 
     canMoveToFoundation(card, fIdx) {
-        const pile = this.foundations[fIdx];
-        if (pile.length === 0)
-            return card.rank === 1;
-        const top = pile[pile.length - 1];
-        return top.suit === card.suit && card.rank === top.rank + 1;
+        let topCard = null;
+        if (this.flyingCards && this.flyingCards.length > 0) {
+            for (let i = this.flyingCards.length - 1; i >= 0; i--) {
+                if (this.flyingCards[i].targetFoundation === fIdx) {
+                    topCard = this.flyingCards[i].card;
+                    break;
+                }
+            }
+        }
+
+        if (!topCard) {
+            const pile = this.foundations[fIdx];
+            if (pile.length === 0)
+                return card.rank === 1;
+            topCard = pile[pile.length - 1];
+        }
+
+        return topCard.suit === card.suit && card.rank === topCard.rank + 1;
     }
 
     canMoveToTableau(cards, colIdx) {
@@ -152,7 +168,7 @@ class FreeCellGame extends BaseCardGame {
     }
 
     canAutoComplete() {
-        if (this.isWon)
+        if (this.isWon || this.autoCollecting || (this.flyingCards && this.flyingCards.length > 0))
             return false;
         for (let c = 0; c < 8; c++) {
             const pile = this.tableau[c];
@@ -165,42 +181,102 @@ class FreeCellGame extends BaseCardGame {
     }
 
     runAutoComplete() {
-        if (!this.canAutoComplete())
+        if (!this.canAutoComplete() || this.autoCollecting)
             return;
         this.saveHistory();
-        let moved = true;
-        while (moved) {
-            moved = false;
-            for (let i = 0; i < this.freeCells.length; i++) {
-                const card = this.freeCells[i];
-                if (!card)
-                    continue;
-                for (let f = 0; f < 4; f++) {
-                    if (this.canMoveToFoundation(card, f)) {
-                        this.foundations[f].push(card);
-                        this.freeCells[i] = null;
-                        this.moves++;
-                        moved = true;
-                        break;
-                    }
-                }
-            }
-            for (let c = 0; c < 8; c++) {
-                const pile = this.tableau[c];
-                if (pile.length === 0)
-                    continue;
-                const top = pile[pile.length - 1];
-                for (let f = 0; f < 4; f++) {
-                    if (this.canMoveToFoundation(top, f)) {
-                        this.foundations[f].push(pile.pop());
-                        this.moves++;
-                        moved = true;
-                        break;
-                    }
+        this.selected = null;
+        this.autoCollecting = true;
+        this.autoTimer = 0;
+    }
+
+    launchNextAutoCard() {
+        // 1. Сначала проверяем карты в свободных ячейках (freeCells)
+        for (let i = 0; i < this.freeCells.length; i++) {
+            const card = this.freeCells[i];
+            if (!card)
+                continue;
+
+            for (let f = 0; f < 4; f++) {
+                if (this.canMoveToFoundation(card, f)) {
+                    const startX = this.boardX + i * (this.cardW + this.colGap);
+                    const startY = this.topRowY;
+                    const endX = this.boardX + (4 + f) * (this.cardW + this.colGap);
+                    const endY = this.topRowY;
+
+                    this.freeCells[i] = null;
+                    this.moves++;
+                    this.flyingCards.push({
+                        card: card,
+                        targetFoundation: f,
+                        startX: startX,
+                        startY: startY,
+                        endX: endX,
+                        endY: endY,
+                        progress: 0
+                    });
+                    return true;
                 }
             }
         }
-        this.checkWin();
+
+        // 2. Затем проверяем верхние карты всех 8 игровых столбцов
+        for (let c = 0; c < 8; c++) {
+            const pile = this.tableau[c];
+            if (pile.length === 0)
+                continue;
+            const top = pile[pile.length - 1];
+
+            for (let f = 0; f < 4; f++) {
+                if (this.canMoveToFoundation(top, f)) {
+                    const startX = this.boardX + c * (this.cardW + this.colGap);
+                    const startY = this.tableauY + (pile.length - 1) * this.faceUpOffset;
+                    const endX = this.boardX + (4 + f) * (this.cardW + this.colGap);
+                    const endY = this.topRowY;
+
+                    const card = pile.pop();
+                    this.moves++;
+                    this.flyingCards.push({
+                        card: card,
+                        targetFoundation: f,
+                        startX: startX,
+                        startY: startY,
+                        endX: endX,
+                        endY: endY,
+                        progress: 0
+                    });
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    updateAutoAnimations(dt) {
+        if (this.autoCollecting) {
+            this.autoTimer -= dt;
+            if (this.autoTimer <= 0) {
+                const launched = this.launchNextAutoCard();
+                if (launched) {
+                    this.autoTimer = 75;
+                } else if (this.flyingCards.length === 0) {
+                    this.autoCollecting = false;
+                }
+            }
+        }
+
+        for (let i = this.flyingCards.length - 1; i >= 0; i--) {
+            const fc = this.flyingCards[i];
+            fc.progress += dt / 230;
+
+            if (fc.progress >= 1) {
+                this.foundations[fc.targetFoundation].push(fc.card);
+                this.flyingCards.splice(i, 1);
+                if (typeof Sound !== 'undefined')
+                    Sound.play('eat');
+                this.checkWin();
+            }
+        }
     }
 
     tryAutoSend(source) {
@@ -368,6 +444,8 @@ class FreeCellGame extends BaseCardGame {
         return null;
     }
     onDragStart(mx, my) {
+        if (this.autoCollecting || this.flyingCards.length > 0)
+            return null; // (в onBoardClick просто return;)
         const hit = this.hitTest(mx, my);
         if (!hit)
             return null;
@@ -461,6 +539,9 @@ class FreeCellGame extends BaseCardGame {
         }
     }
     onBoardClick(mx, my) {
+        if (this.autoCollecting || this.flyingCards.length > 0)
+            return;
+
         const hit = this.hitTest(mx, my);
         if (!hit) {
             this.selected = null;
@@ -519,7 +600,15 @@ class FreeCellGame extends BaseCardGame {
         if (k === 'z' || k === 'я')
             this.undoMove();
     }
-    draw(theme) {
+    draw(theme, timestamp) {
+        timestamp = timestamp || performance.now();
+        if (!this.lastTime)
+            this.lastTime = timestamp;
+        const dt = Math.min(50, timestamp - this.lastTime);
+        this.lastTime = timestamp;
+
+        this.updateAutoAnimations(dt);
+
         const ctx = this.ctx;
         const cx = this.canvas.width / 2;
         const CE = window.CardEngine;
@@ -586,6 +675,16 @@ class FreeCellGame extends BaseCardGame {
                 ctx.fillText(this.notice.text, cx, this.topRowY - 12);
             }
         }
+        // 4.5. Отрисовка летящих карт при автосборе
+        for (let i = 0; i < this.flyingCards.length; i++) {
+            const fc = this.flyingCards[i];
+            const t = Math.min(1, fc.progress);
+            const easeT = 1 - Math.pow(1 - t, 3);
+            const curX = fc.startX + (fc.endX - fc.startX) * easeT;
+            const curY = fc.startY + (fc.endY - fc.startY) * easeT;
+            CE.drawCard(ctx, fc.card, curX, curY, this.cardW, this.cardH, false);
+        }
+
         // 5. Нижняя панель кнопок
         const extraBtns = new Array();
         if (this.canAutoComplete()) {
