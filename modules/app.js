@@ -1,6 +1,6 @@
 const canvas = document.querySelector('#app');
 const ctx = canvas.getContext('2d');
-const APP_VERSION = 'v1.7.0';
+const APP_VERSION = 'v1.8.0';
 
 function drawRoundRectPath(x, y, w, h, r) {
     const radius = Math.min(r, w / 2, h / 2);
@@ -623,60 +623,140 @@ function drawMainMenu(theme) {
 }
 
 // 2. Подменю игры
+function launchSelectedGame(extraLaunchCfg) {
+    if (!selectedGame)
+        return;
+    const runConfig = Object.assign({}, selectedGame.config || {}, extraLaunchCfg || {});
+    activeGameInstance = selectedGame.create(
+            canvas,
+            ctx,
+            function () {
+            exitToPreviousMenu();
+        },
+            runConfig);
+    state = 'game';
+    canvas.style.cursor = 'default';
+}
+
 function drawSubmenu(theme) {
     const cx = canvas.width / 2;
     const cy = canvas.height / 2;
 
-    ctx.fillStyle = theme.text;
-    ctx.font = 'bold 36px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(selectedGame.title, cx, cy - 115);
+    const extraBtns = (selectedGame && Array.isArray(selectedGame.extraButtons)) ? selectedGame.extraButtons : [];
+    const hasSettings = selectedGame && selectedGame.settingsFields && selectedGame.settingsFields.length > 0 ||
+        (selectedGame && selectedGame.presets && selectedGame.presets.length > 0);
+    const hasRecord = selectedGame && typeof selectedGame.getRecord === 'function';
 
-    if (selectedGame.getSummary && selectedGame.config) {
+    // Динамически центрируем весь стек кнопок по вертикали
+    const totalBtns = 2 + (hasSettings ? 1 : 0) + extraBtns.length;
+    const btnH = 48;
+    const btnGap = 14;
+    const stackH = totalBtns * btnH + (totalBtns - 1) * btnGap;
+    let curY = Math.max(150, Math.floor(cy - stackH / 2 + 20));
+
+    ctx.fillStyle = theme.text;
+    ctx.font = 'bold 34px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(selectedGame.title, cx, curY - 68);
+
+    if (typeof selectedGame.getSummary === 'function') {
         ctx.fillStyle = theme.subtext;
         ctx.font = '15px sans-serif';
-        ctx.fillText(selectedGame.getSummary(selectedGame.config), cx, cy - 78);
+        ctx.fillText(selectedGame.getSummary(selectedGame.config), cx, curY - 38);
     }
 
-    interactiveButtons = [{
-            x: cx - 120,
-            y: cy - 45,
-            width: 240,
-            height: 52,
-            text: 'Играть',
-            variant: 'primary',
-            onClick: function () {
-                launchGame(selectedGame);
-            }
-        }, {
-            x: cx - 120,
-            y: cy + 20,
-            width: 240,
-            height: 52,
-            text: 'Настройка',
+    if (hasRecord) {
+        ctx.fillStyle = '#38bdf8';
+        ctx.font = 'bold 14px sans-serif';
+        ctx.fillText(selectedGame.getRecord(), cx, curY - 14);
+    }
+
+    interactiveButtons = [];
+
+    // 1. Кнопка «Играть»
+    interactiveButtons.push({
+        x: cx - 140,
+        y: curY,
+        width: 280,
+        height: btnH,
+        text: '▶️ Играть',
+        variant: 'primary',
+        onClick: function () {
+            launchSelectedGame();
+        }
+    });
+    curY += btnH + btnGap;
+
+    // 2. Кнопка «Настройки» (если у игры есть пресеты или поля)
+    if (hasSettings) {
+        interactiveButtons.push({
+            x: cx - 140,
+            y: curY,
+            width: 280,
+            height: btnH,
+            text: '⚙️ Настройки',
             variant: 'secondary',
             onClick: function () {
                 state = 'settings';
             }
-        }, {
-            x: cx - 120,
-            y: cy + 85,
-            width: 240,
-            height: 44,
-            text: '← В главное меню',
-            variant: 'secondary',
-            font: '15px sans-serif',
+        });
+        curY += btnH + btnGap;
+    }
+
+    // 3. Дополнительные кнопки игры (extraButtons) — перед возвратом в меню!
+    for (let i = 0; i < extraBtns.length; i++) {
+        const eb = extraBtns[i];
+        interactiveButtons.push({
+            x: cx - 140,
+            y: curY,
+            width: 280,
+            height: btnH,
+            text: eb.label,
+            variant: eb.variant || 'secondary',
             onClick: function () {
-                selectedGame = null;
-                state = 'menu';
+                if (typeof eb.onClick === 'function') {
+                    eb.onClick(selectedGame.config, launchSelectedGame);
+                }
             }
+        });
+        curY += btnH + btnGap;
+    }
+
+    // 4. Кнопка «← В главное меню»
+    interactiveButtons.push({
+        x: cx - 140,
+        y: curY,
+        width: 280,
+        height: btnH,
+        text: '← В главное меню',
+        variant: 'secondary',
+        onClick: function () {
+            selectedGame = null;
+            state = 'menu';
         }
-    ];
+    });
+
+    // Кнопка сброса рекорда (если поддерживается)
+    if (hasRecord && typeof selectedGame.resetRecord === 'function') {
+        interactiveButtons.push({
+            x: cx - 95,
+            y: curY + btnH + 18,
+            width: 190,
+            height: 32,
+            text: '🗑️ Сбросить рекорд',
+            variant: 'secondary',
+            font: '12px sans-serif',
+            onClick: function () {
+                selectedGame.resetRecord();
+            }
+        });
+    }
 
     interactiveButtons.forEach(function (btn) {
         drawButton(btn, theme);
     });
 
+    // Версия игры в левом нижнем углу подменю
     if (selectedGame && selectedGame.version) {
         ctx.fillStyle = theme.subtext;
         ctx.font = 'bold 13px monospace';
