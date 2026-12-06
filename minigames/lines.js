@@ -8,23 +8,17 @@ class ColorLinesGame_online {
         this.colorsCount = (config && config.colorsCount) ? config.colorsCount : 7;
         this.spawnCount = (config && config.spawnCount) ? config.spawnCount : 3;
 
-        const p2pMode = config && config.p2pMode ? config.p2pMode : null;
-        this.isP2P = (p2pMode === 'host' || p2pMode === 'guest');
-        this.isHost = (p2pMode === 'host');
+        this.isP2P = Boolean(config && config.onlineMode);
+        this.isHost = false;
         this.vsAI = !this.isP2P && Boolean(config && config.vsAI === 1);
 
         this.animationsEnabled = config ? (config.animations !== 0) : true;
         this.lineLength = 5;
 
-        // В constructor(canvas, ctx, onExit, config):
-        this.isP2P = Boolean(config && config.onlineMode);
-        this.isHost = false;
-        this.vsAI = !this.isP2P && Boolean(config && config.vsAI === 1);
-
         this.p2p = null;
         this.p2pConnected = false;
-        this.p2pMethod = null; // 'ip' | 'qr' | 'manual'
-        this.p2pUiStage = 'select_method'; // 'select_method' | 'select_role' | 'connecting'
+        this.p2pMethod = null;
+        this.p2pUiStage = 'select_method';
         this.p2pStep = '';
         this.p2pCode = '';
         this.p2pNotice = '';
@@ -75,20 +69,9 @@ class ColorLinesGame_online {
         this.aiWins = parseInt(localStorage.getItem('linesAiWins') || '0', 10);
         this.p2pWins = parseInt(localStorage.getItem('linesP2pWins') || '0', 10);
 
-        this.p2p = null;
-        this.p2pConnected = false;
-        this.p2pCode = '';
-        this.p2pStep = '';
-        this.p2pNotice = '';
-
         this.buttons = [];
         this.updateLayout();
         this.resetGame(false);
-		
-        if (this.isP2P) {
-            this.p2pUiStage = 'select_method';
-        }
-
     }
 
     destroy() {
@@ -131,41 +114,16 @@ class ColorLinesGame_online {
                 this.p2pNotice = 'Соперник отключился от игры';
             }
         }, {
-            useStun: false,
+            useStun: true,
             channelName: 'color-lines'
         });
 
-        // 1. СПОСОБ ПО IP
-        if (method === 'ip') {
-            if (isHost) {
-                this.p2pStep = 'ip_host_wait';
-                this.p2p.hostViaIP(8765).catch(() => {
-                    this.p2pStep = 'error';
-                    this.p2pNotice = 'Не найден локальный сервер (запустите node signal.js)';
-                });
-            } else {
-                this.p2pStep = 'ip_guest_prompt';
-                const lastIp = localStorage.getItem('lastHostIp') || '192.168.1.';
-                const ip = prompt('Введите IP-адрес Хоста (например, 192.168.1.15):', lastIp);
-                if (!ip) {
-                    this.p2pUiStage = 'select_role';
-                    return;
-                }
-                localStorage.setItem('lastHostIp', ip.trim());
-                this.p2pStep = 'ip_guest_connecting';
-                this.p2p.joinViaIP(ip).catch((err) => {
-                    this.p2pStep = 'error';
-                    this.p2pNotice = err.message || 'Не удалось подключиться по IP';
-                });
-            }
-        }
-        // 2. СПОСОБ ПО QR-КОДУ
-        else if (method === 'qr') {
+        if (method === 'qr') {
             if (isHost) {
                 this.p2pStep = 'generating';
                 this.p2p.createOffer().then(code => {
                     this.p2pCode = code;
-                    this.qrCanvas = NativeP2P.createQRCanvas(code, 190);
+                    this.qrCanvas = NativeP2P.createQRCanvas(code, 320);
                     if (!this.qrCanvas) {
                         this.p2pStep = 'error';
                         this.p2pNotice = 'Не подключена библиотека qrcode.min.js';
@@ -182,7 +140,7 @@ class ColorLinesGame_online {
                         try {
                             const answerCode = await this.p2p.acceptOffer(offerCode);
                             this.p2pCode = answerCode;
-                            this.qrCanvas = NativeP2P.createQRCanvas(answerCode, 190);
+                            this.qrCanvas = NativeP2P.createQRCanvas(answerCode, 320);
                             this.p2pStep = 'qr_guest_show';
                         } catch (e) {
                             this.p2pStep = 'error';
@@ -194,9 +152,7 @@ class ColorLinesGame_online {
                         this.p2pNotice = errMsg;
                     });
             }
-        }
-        // 3. РУЧНОЙ ОБМЕН КЛЮЧАМИ
-        else if (method === 'manual') {
+        } else if (method === 'manual') {
             if (isHost) {
                 this.p2pStep = 'generating';
                 this.p2p.createOffer().then(code => {
@@ -235,8 +191,6 @@ class ColorLinesGame_online {
 
         ctx.textAlign = 'center';
 
-        // ЭКРАН 1: ВЫБОР СПОСОБА ПОДКЛЮЧЕНИЯ
-        // В методе drawP2POverlay(ctx, cx):
         if (this.p2pUiStage === 'select_method') {
             ctx.fillStyle = '#f8fafc';
             ctx.font = 'bold 20px sans-serif';
@@ -253,10 +207,8 @@ class ColorLinesGame_online {
             return;
         }
 
-        // ЭКРАН 2: ВЫБОР РОЛИ (ХОСТ / ГОСТЬ)
         if (this.p2pUiStage === 'select_role') {
             const titles = {
-                ip: '📡 По локальному IP',
                 qr: '📱 По QR-коду',
                 manual: '📋 Обмен ключами'
             };
@@ -276,39 +228,42 @@ class ColorLinesGame_online {
             return;
         }
 
-        // ЭКРАН 3: ПРОЦЕСС ПОДКЛЮЧЕНИЯ
         ctx.fillStyle = '#f8fafc';
         ctx.font = 'bold 19px sans-serif';
-        ctx.fillText(this.isHost ? '🏠 Комната Хоста' : '🔗 Подключение Гостя', cx, midY - 125);
+        ctx.fillText(this.isHost ? '🏠 Комната Хоста' : '🔗 Подключение Гостя', cx, this.boardY + 28);
 
         ctx.fillStyle = '#94a3b8';
         ctx.font = '14px sans-serif';
 
+        const qrDrawSize = Math.min(300, Math.floor(this.boardPx * 0.65));
+        const pad = 14;
+
+        const drawBigQR = () => {
+            if (!this.qrCanvas)
+                return;
+            ctx.save();
+            ctx.imageSmoothingEnabled = false;
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(
+                cx - qrDrawSize / 2 - pad,
+                this.boardY + 56,
+                qrDrawSize + pad * 2,
+                qrDrawSize + pad * 2);
+            ctx.drawImage(
+                this.qrCanvas,
+                cx - qrDrawSize / 2,
+                this.boardY + 56 + pad,
+                qrDrawSize,
+                qrDrawSize);
+            ctx.restore();
+        };
+
         if (this.p2pStep === 'generating') {
             ctx.fillText('Подготовка P2P-канала...', cx, midY);
-        }
-        // --- IP ---
-        else if (this.p2pStep === 'ip_host_wait') {
-            ctx.fillText('Комната зарегистрирована на signal.js', cx, midY - 35);
-            ctx.fillStyle = '#22c55e';
-            ctx.font = 'bold 15px sans-serif';
-            ctx.fillText('Ожидание подключения друга по вашему IP...', cx, midY);
-            drawBtn(midY + 55, '← Назад', '#334155', () => {
-                this.destroy();
-                this.p2pUiStage = 'select_role';
-            }, 180, 36);
-        } else if (this.p2pStep === 'ip_guest_connecting') {
-            ctx.fillText('Подключение к Хосту по IP...', cx, midY);
-        }
-        // --- QR ---
-        else if (this.p2pStep === 'qr_host_show') {
-            ctx.fillText('1. Покажите QR-код другу:', cx, midY - 98);
-            if (this.qrCanvas) {
-                ctx.fillStyle = '#ffffff';
-                ctx.fillRect(cx - 100, midY - 88, 200, 200);
-                ctx.drawImage(this.qrCanvas, cx - 95, midY - 83, 190, 190);
-            }
-            drawBtn(midY + 122, '📷 Сканировать ответ друга', '#22c55e', () => {
+        } else if (this.p2pStep === 'qr_host_show') {
+            ctx.fillText('1. Покажите QR-код другу:', cx, this.boardY + 48);
+            drawBigQR();
+            drawBtn(this.boardY + 56 + qrDrawSize + pad * 2 + 14, '📷 Сканировать ответ друга', '#22c55e', () => {
                 this.p2pStep = 'qr_host_scan';
                 this.qrScanner = this.p2p.startQRScanner(
                         async(answerCode) => {
@@ -321,26 +276,20 @@ class ColorLinesGame_online {
                     });
             }, 250, 38);
         } else if (this.p2pStep === 'qr_guest_show') {
-            ctx.fillText('2. Покажите ответный QR Хосту:', cx, midY - 98);
-            if (this.qrCanvas) {
-                ctx.fillStyle = '#ffffff';
-                ctx.fillRect(cx - 100, midY - 88, 200, 200);
-                ctx.drawImage(this.qrCanvas, cx - 95, midY - 83, 190, 190);
-            }
+            ctx.fillText('2. Покажите ответный QR Хосту:', cx, this.boardY + 48);
+            drawBigQR();
             ctx.fillStyle = '#facc15';
-            ctx.fillText('Ожидаем сканирования Хостом...', cx, midY + 132);
+            ctx.fillText('Ожидаем сканирования Хостом...', cx, this.boardY + 56 + qrDrawSize + pad * 2 + 26);
         } else if (this.p2pStep === 'qr_guest_scan' || this.p2pStep === 'qr_host_scan') {
-            ctx.fillText('Наведите камеру на QR-код соперника', cx, midY - 95);
+            ctx.fillText('Наведите камеру на QR-код соперника', cx, this.boardY + 52);
             if (this.qrScanner && this.qrScanner.video && this.qrScanner.video.readyState >= 2) {
-                ctx.drawImage(this.qrScanner.video, cx - 100, midY - 80, 200, 180);
+                ctx.drawImage(this.qrScanner.video, cx - 120, this.boardY + 66, 240, 210);
             }
-            drawBtn(midY + 115, 'Отмена', '#475569', () => {
+            drawBtn(this.boardY + 292, 'Отмена', '#475569', () => {
                 this.destroy();
                 this.p2pUiStage = 'select_role';
             }, 160, 36);
-        }
-        // --- MANUAL ---
-        else if (this.p2pStep === 'host_wait_answer') {
+        } else if (this.p2pStep === 'host_wait_answer') {
             ctx.fillText('1. Скопируйте ключ и отправьте другу:', cx, midY - 56);
             drawBtn(midY - 40, '📋 Скопировать мой ключ', '#3b82f6', async() => {
                 const ok = await NativeP2P.writeClipboardSafe(this.p2pCode);
@@ -381,10 +330,11 @@ class ColorLinesGame_online {
                 this.p2pUiStage = 'select_role';
             });
         }
+
         if (this.p2pNotice) {
             ctx.fillStyle = '#facc15';
             ctx.font = 'bold 13px sans-serif';
-            ctx.fillText(this.p2pNotice, cx, midY + 145);
+            ctx.fillText(this.p2pNotice, cx, this.boardY + this.boardPx - 14);
         }
     }
 

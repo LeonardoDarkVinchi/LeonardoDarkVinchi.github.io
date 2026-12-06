@@ -173,7 +173,13 @@ class NativeP2P {
 
         navigator.mediaDevices.getUserMedia({
             video: {
-                facingMode: 'environment'
+                facingMode: 'environment',
+                width: {
+                    ideal: 1280
+                },
+                height: {
+                    ideal: 720
+                }
             }
         })
         .then(stream => {
@@ -296,10 +302,35 @@ class NativeP2P {
     }
 
     async _packSDP(desc) {
-        const raw = JSON.stringify({
-            type: desc.type,
-            sdp: desc.sdp
+        // Оставляем только необходимые для DataChannel строки SDP (уменьшает размер ключа в ~2 раза)
+        const essentialLines = desc.sdp.split('\r\n').filter(line => {
+            if (!line)
+                return false;
+            return (
+                line.startsWith('v=') ||
+                line.startsWith('o=') ||
+                line.startsWith('s=') ||
+                line.startsWith('t=') ||
+                line.startsWith('a=group:') ||
+                line.startsWith('a=msid-semantic:') ||
+                line.startsWith('m=application') ||
+                line.startsWith('c=IN') ||
+                line.startsWith('a=ice-ufrag:') ||
+                line.startsWith('a=ice-pwd:') ||
+                line.startsWith('a=fingerprint:') ||
+                line.startsWith('a=setup:') ||
+                line.startsWith('a=mid:') ||
+                line.startsWith('a=sctp-port:') ||
+                line.startsWith('a=max-message-size:') ||
+                line.startsWith('a=candidate:'));
         });
+
+        const compactSdp = essentialLines.join('\r\n') + '\r\n';
+        const raw = JSON.stringify({
+            t: desc.type[0],
+            s: compactSdp
+        });
+
         if (typeof CompressionStream !== 'undefined') {
             const cs = new CompressionStream('deflate-raw');
             const writer = cs.writable.getWriter();
@@ -315,8 +346,10 @@ class NativeP2P {
         }
         return btoa(raw);
     }
+
     async _unpackSDP(code) {
         const clean = code.trim();
+        let obj;
         if (clean.startsWith('Z:') && typeof DecompressionStream !== 'undefined') {
             const bin = atob(clean.slice(2));
             const bytes = new Uint8Array(bin.length);
@@ -328,8 +361,19 @@ class NativeP2P {
             writer.write(bytes);
             writer.close();
             const text = await new Response(ds.readable).text();
-            return JSON.parse(text);
+            obj = JSON.parse(text);
+        } else {
+            obj = JSON.parse(atob(clean));
         }
-        return JSON.parse(atob(clean));
+
+        // Поддержка и нового формата {t, s}, и старого {type, sdp}
+        if (obj.t) {
+            return {
+                type: obj.t === 'o' ? 'offer' : 'answer',
+                sdp: obj.s
+            };
+        }
+        return obj;
     }
+
 }
