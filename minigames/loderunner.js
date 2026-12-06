@@ -524,7 +524,6 @@ class LodeRunnerGame {
     }
 
     dig(side) {
-        // Нельзя копать, пока уже идёт прожигание или персонаж падает в воздухе
         if (this.player.diggingTimer > 0)
             return;
         if (!this.canStandAt(this.player.x, this.player.y, this.player.dropTimer > 0))
@@ -532,6 +531,7 @@ class LodeRunnerGame {
 
         const px = Math.round(this.player.x);
         const py = Math.round(this.player.y);
+
         const targetC = px + side;
         const targetR = py + 1;
 
@@ -543,7 +543,13 @@ class LodeRunnerGame {
                 return;
         }
 
-        if (this.grid[targetR][targetC] === '#' && !this.isSolid(py, targetC)) {
+        // Проверяем клетку прямо над целевым кирпичом:
+        // нельзя прожигать кирпич, если на нём стоит лестница ('H'), трос ('-'), золото ('$') или стена
+        const aboveTarget = (this.grid[py] && this.grid[py][targetC]) || '.';
+        if (aboveTarget !== '.')
+            return;
+
+        if (this.grid[targetR][targetC] === '#') {
             this.player.dir = side;
             this.player.isMoving = false;
             this.player.diggingTimer = 240;
@@ -1866,6 +1872,7 @@ class LodeRunnerGame {
         }
         ctx.textBaseline = 'alphabetic';
     }
+
     drawBrickBlock(x, y, s) {
         const ctx = this.ctx;
 
@@ -1877,33 +1884,52 @@ class LodeRunnerGame {
         const mortar = 1;
         const rowStep = s / rows;
 
+        // Прежняя спокойная терракотовая палитра: 0 — светлый, 1 — тёмный
+        const brickColors = ['#b45309', '#a14607'];
+
+        // Ряд 0: светлый слева (0), тёмный справа (1)
+        // Ряд 1: светлые по краям (0), тёмный посередине (1)
+        // Ряд 2: сдвиг на 2/3, тёмный слева (1), светлый справа (0)
+        const rowLayouts = [{
+                segments: [0, 0.5, 1],
+                leftMortar: true,
+                mergeEnds: false,
+                colorOffset: 0
+            }, {
+                segments: [0, 0.17, 0.67, 1],
+                leftMortar: false,
+                mergeEnds: true,
+                colorOffset: 0
+            }, {
+                segments: [0, 0.34, 0.84, 1],
+                leftMortar: false,
+                mergeEnds: true,
+                colorOffset: 1
+            }
+        ];
+
         for (let r = 0; r < rows; r++) {
             const by = Math.round(y + r * rowStep);
             const nextBy = Math.round(y + (r + 1) * rowStep);
             const bh = Math.max(2, nextBy - by - mortar);
-            const isMiddleRow = r === 1;
+            const layout = rowLayouts[r];
+            const segs = layout.segments;
 
-            // 1-й и 3-й ряды (r = 0, 2): два целых кирпича [0..0.5] и [0.5..1]
-            // 2-й ряд (r = 1): половинка + целый + половинка [0..0.25], [0.25..0.75], [0.75..1]
-            const segments = isMiddleRow
-                 ? [0, 0.25, 0.75, 1]
-                 : [0, 0.5, 1];
-
-            for (let k = 0; k < segments.length - 1; k++) {
+            for (let k = 0; k < segs.length - 1; k++) {
                 const isFirst = k === 0;
-                const isLast = k === segments.length - 2;
+                const isLast = k === segs.length - 2;
 
-                // В 1-м и 3-м рядах добавляем шов слева (isFirst), чтобы разделить стык коричневого и красного кирпичей между блоками!
-                // Во 2-м ряду (isMiddleRow) крайние половинки срастаются без шва в единый целый кирпич.
-                const addLeftMortar = !isFirst || !isMiddleRow;
-                const bx1 = Math.round(x + segments[k] * s) + (addLeftMortar ? mortar : 0);
-                const bx2 = Math.round(x + segments[k + 1] * s);
+                const addLeftMortar = !isFirst || layout.leftMortar;
+                const bx1 = Math.round(x + segs[k] * s) + (addLeftMortar ? mortar : 0);
+                const bx2 = Math.round(x + segs[k + 1] * s);
                 const bw = bx2 - bx1;
-                if (bw <= 0)
+                if (0 >= bw)
                     continue;
 
-                const colorIdx = isMiddleRow && isLast ? 0 : k;
-                ctx.fillStyle = (r + colorIdx) % 2 === 0 ? '#b45309' : '#a14607';
+                const segIdx = (layout.mergeEnds && isLast) ? 0 : k;
+                const colorIdx = (segIdx + layout.colorOffset) % 2;
+
+                ctx.fillStyle = brickColors[colorIdx];
                 ctx.fillRect(bx1, by, bw, bh);
 
                 // Верхний светлый блик (фаска)
