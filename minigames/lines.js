@@ -1,4 +1,4 @@
-class ColorLinesGame {
+class ColorLinesGame_online {
     constructor(canvas, ctx, onExit, config) {
         this.canvas = canvas;
         this.ctx = ctx;
@@ -7,9 +7,29 @@ class ColorLinesGame {
         this.gridSize = (config && config.gridSize) ? config.gridSize : 9;
         this.colorsCount = (config && config.colorsCount) ? config.colorsCount : 7;
         this.spawnCount = (config && config.spawnCount) ? config.spawnCount : 3;
-        this.vsAI = config ? (config.vsAI === 1) : false;
+
+        const p2pMode = config && config.p2pMode ? config.p2pMode : null;
+        this.isP2P = (p2pMode === 'host' || p2pMode === 'guest');
+        this.isHost = (p2pMode === 'host');
+        this.vsAI = !this.isP2P && Boolean(config && config.vsAI === 1);
+
         this.animationsEnabled = config ? (config.animations !== 0) : true;
         this.lineLength = 5;
+
+        // В constructor(canvas, ctx, onExit, config):
+        this.isP2P = Boolean(config && config.onlineMode);
+        this.isHost = false;
+        this.vsAI = !this.isP2P && Boolean(config && config.vsAI === 1);
+
+        this.p2p = null;
+        this.p2pConnected = false;
+        this.p2pMethod = null; // 'ip' | 'qr' | 'manual'
+        this.p2pUiStage = 'select_method'; // 'select_method' | 'select_role' | 'connecting'
+        this.p2pStep = '';
+        this.p2pCode = '';
+        this.p2pNotice = '';
+        this.qrCanvas = null;
+        this.qrScanner = null;
 
         this.palette = [{
                 main: '#ef4444',
@@ -53,10 +73,362 @@ class ColorLinesGame {
         this.recordKey = 'linesBest_' + this.gridSize + '_' + this.colorsCount + (this.vsAI ? '_ai' : '');
         this.bestScore = parseInt(localStorage.getItem(this.recordKey) || '0', 10);
         this.aiWins = parseInt(localStorage.getItem('linesAiWins') || '0', 10);
+        this.p2pWins = parseInt(localStorage.getItem('linesP2pWins') || '0', 10);
+
+        this.p2p = null;
+        this.p2pConnected = false;
+        this.p2pCode = '';
+        this.p2pStep = '';
+        this.p2pNotice = '';
 
         this.buttons = [];
         this.updateLayout();
-        this.resetGame();
+        this.resetGame(false);
+		
+        if (this.isP2P) {
+            this.p2pUiStage = 'select_method';
+        }
+
+    }
+
+    destroy() {
+        if (this.p2p) {
+            this.p2p.close();
+            this.p2p = null;
+        }
+    }
+
+    startP2PSession(method, isHost) {
+        if (typeof NativeP2P === 'undefined') {
+            this.p2pUiStage = 'connecting';
+            this.p2pStep = 'error';
+            this.p2pNotice = 'Ошибка: не подключён файл native-p2p.js';
+            return;
+        }
+
+        this.destroy();
+        this.p2pMethod = method;
+        this.isHost = isHost;
+        this.p2pUiStage = 'connecting';
+        this.p2pConnected = false;
+        this.p2pCode = '';
+        this.p2pNotice = '';
+        this.qrCanvas = null;
+
+        this.p2p = new NativeP2P({
+            onMessage: (data) => this.handleP2PMessage(data),
+            onConnected: () => {
+                this.p2pConnected = true;
+                this.p2pNotice = '';
+                this.qrCanvas = null;
+                if (this.isHost) {
+                    this.resetGame(true);
+                }
+            },
+            onDisconnect: () => {
+                this.p2pConnected = false;
+                this.p2pStep = 'disconnected';
+                this.p2pNotice = 'Соперник отключился от игры';
+            }
+        }, {
+            useStun: false,
+            channelName: 'color-lines'
+        });
+
+        // 1. СПОСОБ ПО IP
+        if (method === 'ip') {
+            if (isHost) {
+                this.p2pStep = 'ip_host_wait';
+                this.p2p.hostViaIP(8765).catch(() => {
+                    this.p2pStep = 'error';
+                    this.p2pNotice = 'Не найден локальный сервер (запустите node signal.js)';
+                });
+            } else {
+                this.p2pStep = 'ip_guest_prompt';
+                const lastIp = localStorage.getItem('lastHostIp') || '192.168.1.';
+                const ip = prompt('Введите IP-адрес Хоста (например, 192.168.1.15):', lastIp);
+                if (!ip) {
+                    this.p2pUiStage = 'select_role';
+                    return;
+                }
+                localStorage.setItem('lastHostIp', ip.trim());
+                this.p2pStep = 'ip_guest_connecting';
+                this.p2p.joinViaIP(ip).catch((err) => {
+                    this.p2pStep = 'error';
+                    this.p2pNotice = err.message || 'Не удалось подключиться по IP';
+                });
+            }
+        }
+        // 2. СПОСОБ ПО QR-КОДУ
+        else if (method === 'qr') {
+            if (isHost) {
+                this.p2pStep = 'generating';
+                this.p2p.createOffer().then(code => {
+                    this.p2pCode = code;
+                    this.qrCanvas = NativeP2P.createQRCanvas(code, 190);
+                    if (!this.qrCanvas) {
+                        this.p2pStep = 'error';
+                        this.p2pNotice = 'Не подключена библиотека qrcode.min.js';
+                        return;
+                    }
+                    this.p2pStep = 'qr_host_show';
+                });
+            } else {
+                this.p2pStep = 'qr_guest_scan';
+                this.qrScanner = this.p2p.startQRScanner(
+                        async(offerCode) => {
+                        this.qrScanner = null;
+                        this.p2pStep = 'generating';
+                        try {
+                            const answerCode = await this.p2p.acceptOffer(offerCode);
+                            this.p2pCode = answerCode;
+                            this.qrCanvas = NativeP2P.createQRCanvas(answerCode, 190);
+                            this.p2pStep = 'qr_guest_show';
+                        } catch (e) {
+                            this.p2pStep = 'error';
+                            this.p2pNotice = 'Некорректный QR-код Хоста';
+                        }
+                    },
+                        (errMsg) => {
+                        this.p2pStep = 'error';
+                        this.p2pNotice = errMsg;
+                    });
+            }
+        }
+        // 3. РУЧНОЙ ОБМЕН КЛЮЧАМИ
+        else if (method === 'manual') {
+            if (isHost) {
+                this.p2pStep = 'generating';
+                this.p2p.createOffer().then(code => {
+                    this.p2pCode = code;
+                    this.p2pStep = 'host_wait_answer';
+                });
+            } else {
+                this.p2pStep = 'guest_wait_offer';
+            }
+        }
+    }
+
+    drawP2POverlay(ctx, cx) {
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.94)';
+        ctx.fillRect(this.boardX, this.boardY, this.boardPx, this.boardPx);
+
+        const midY = this.boardY + this.boardPx / 2;
+
+        const drawBtn = (y, label, bgColor, onClick, w = 270, h = 42) => {
+            ctx.fillStyle = bgColor;
+            ctx.fillRect(cx - w / 2, y, w, h);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 14px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(label, cx, y + h / 2);
+            ctx.textBaseline = 'alphabetic';
+            this.buttons.push({
+                x: cx - w / 2,
+                y: y,
+                w: w,
+                h: h,
+                onClick: onClick
+            });
+        };
+
+        ctx.textAlign = 'center';
+
+        // ЭКРАН 1: ВЫБОР СПОСОБА ПОДКЛЮЧЕНИЯ
+        // В методе drawP2POverlay(ctx, cx):
+        if (this.p2pUiStage === 'select_method') {
+            ctx.fillStyle = '#f8fafc';
+            ctx.font = 'bold 20px sans-serif';
+            ctx.fillText('🌐 Способ подключения', cx, midY - 85);
+
+            drawBtn(midY - 38, '📱 По QR-коду (камера)', '#8b5cf6', () => {
+                this.p2pMethod = 'qr';
+                this.p2pUiStage = 'select_role';
+            });
+            drawBtn(midY + 20, '📋 Ручной обмен ключами', '#3b82f6', () => {
+                this.p2pMethod = 'manual';
+                this.p2pUiStage = 'select_role';
+            });
+            return;
+        }
+
+        // ЭКРАН 2: ВЫБОР РОЛИ (ХОСТ / ГОСТЬ)
+        if (this.p2pUiStage === 'select_role') {
+            const titles = {
+                ip: '📡 По локальному IP',
+                qr: '📱 По QR-коду',
+                manual: '📋 Обмен ключами'
+            };
+            ctx.fillStyle = '#f8fafc';
+            ctx.font = 'bold 20px sans-serif';
+            ctx.fillText(titles[this.p2pMethod] || 'Онлайн', cx, midY - 95);
+
+            drawBtn(midY - 50, '🏠 Создать игру (Хост)', '#22c55e', () => {
+                this.startP2PSession(this.p2pMethod, true);
+            });
+            drawBtn(midY + 6, '🔗 Подключиться (Гость)', '#3b82f6', () => {
+                this.startP2PSession(this.p2pMethod, false);
+            });
+            drawBtn(midY + 72, '← Выбрать другой способ', '#334155', () => {
+                this.p2pUiStage = 'select_method';
+            }, 220, 36);
+            return;
+        }
+
+        // ЭКРАН 3: ПРОЦЕСС ПОДКЛЮЧЕНИЯ
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = 'bold 19px sans-serif';
+        ctx.fillText(this.isHost ? '🏠 Комната Хоста' : '🔗 Подключение Гостя', cx, midY - 125);
+
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '14px sans-serif';
+
+        if (this.p2pStep === 'generating') {
+            ctx.fillText('Подготовка P2P-канала...', cx, midY);
+        }
+        // --- IP ---
+        else if (this.p2pStep === 'ip_host_wait') {
+            ctx.fillText('Комната зарегистрирована на signal.js', cx, midY - 35);
+            ctx.fillStyle = '#22c55e';
+            ctx.font = 'bold 15px sans-serif';
+            ctx.fillText('Ожидание подключения друга по вашему IP...', cx, midY);
+            drawBtn(midY + 55, '← Назад', '#334155', () => {
+                this.destroy();
+                this.p2pUiStage = 'select_role';
+            }, 180, 36);
+        } else if (this.p2pStep === 'ip_guest_connecting') {
+            ctx.fillText('Подключение к Хосту по IP...', cx, midY);
+        }
+        // --- QR ---
+        else if (this.p2pStep === 'qr_host_show') {
+            ctx.fillText('1. Покажите QR-код другу:', cx, midY - 98);
+            if (this.qrCanvas) {
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(cx - 100, midY - 88, 200, 200);
+                ctx.drawImage(this.qrCanvas, cx - 95, midY - 83, 190, 190);
+            }
+            drawBtn(midY + 122, '📷 Сканировать ответ друга', '#22c55e', () => {
+                this.p2pStep = 'qr_host_scan';
+                this.qrScanner = this.p2p.startQRScanner(
+                        async(answerCode) => {
+                        this.qrScanner = null;
+                        await this.p2p.acceptAnswer(answerCode);
+                    },
+                        (err) => {
+                        this.p2pStep = 'error';
+                        this.p2pNotice = err;
+                    });
+            }, 250, 38);
+        } else if (this.p2pStep === 'qr_guest_show') {
+            ctx.fillText('2. Покажите ответный QR Хосту:', cx, midY - 98);
+            if (this.qrCanvas) {
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(cx - 100, midY - 88, 200, 200);
+                ctx.drawImage(this.qrCanvas, cx - 95, midY - 83, 190, 190);
+            }
+            ctx.fillStyle = '#facc15';
+            ctx.fillText('Ожидаем сканирования Хостом...', cx, midY + 132);
+        } else if (this.p2pStep === 'qr_guest_scan' || this.p2pStep === 'qr_host_scan') {
+            ctx.fillText('Наведите камеру на QR-код соперника', cx, midY - 95);
+            if (this.qrScanner && this.qrScanner.video && this.qrScanner.video.readyState >= 2) {
+                ctx.drawImage(this.qrScanner.video, cx - 100, midY - 80, 200, 180);
+            }
+            drawBtn(midY + 115, 'Отмена', '#475569', () => {
+                this.destroy();
+                this.p2pUiStage = 'select_role';
+            }, 160, 36);
+        }
+        // --- MANUAL ---
+        else if (this.p2pStep === 'host_wait_answer') {
+            ctx.fillText('1. Скопируйте ключ и отправьте другу:', cx, midY - 56);
+            drawBtn(midY - 40, '📋 Скопировать мой ключ', '#3b82f6', async() => {
+                const ok = await NativeP2P.writeClipboardSafe(this.p2pCode);
+                this.p2pNotice = ok ? 'Ключ скопирован! Отправьте его другу.' : 'Ключ готов.';
+            });
+            ctx.fillStyle = '#94a3b8';
+            ctx.fillText('2. Вставьте ответный ключ от друга:', cx, midY + 28);
+            drawBtn(midY + 42, '📥 Вставить ответ из буфера', '#22c55e', async() => {
+                try {
+                    const code = await NativeP2P.readClipboardSafe('Вставьте ответный ключ от Гостя:');
+                    await this.p2p.acceptAnswer(code);
+                    this.p2pNotice = 'Установка соединения...';
+                } catch (e) {
+                    this.p2pNotice = 'Ошибка: неверный ключ ответа';
+                }
+            });
+        } else if (this.p2pStep === 'guest_wait_offer') {
+            ctx.fillText('1. Скопируйте ключ у Хоста и нажмите:', cx, midY - 42);
+            drawBtn(midY - 24, '📥 Вставить ключ Хоста', '#3b82f6', async() => {
+                try {
+                    const code = await NativeP2P.readClipboardSafe('Вставьте ключ приглашения от Хоста:');
+                    this.p2pCode = await this.p2p.acceptOffer(code);
+                    this.p2pStep = 'guest_send_answer';
+                    this.p2pNotice = 'Ответный ключ сгенерирован!';
+                } catch (e) {
+                    this.p2pNotice = 'Ошибка: некорректный ключ Хоста';
+                }
+            });
+        } else if (this.p2pStep === 'guest_send_answer') {
+            ctx.fillText('2. Отправьте ответный ключ обратно Хосту:', cx, midY - 42);
+            drawBtn(midY - 24, '📋 Скопировать ответ для Хоста', '#22c55e', async() => {
+                const ok = await NativeP2P.writeClipboardSafe(this.p2pCode);
+                this.p2pNotice = ok ? 'Скопировано! Ждём подтверждения Хоста...' : 'Отправьте ключ Хосту.';
+            });
+        } else if (this.p2pStep === 'disconnected' || this.p2pStep === 'error') {
+            drawBtn(midY - 10, '← Вернуться к выбору', '#3b82f6', () => {
+                this.destroy();
+                this.p2pUiStage = 'select_role';
+            });
+        }
+        if (this.p2pNotice) {
+            ctx.fillStyle = '#facc15';
+            ctx.font = 'bold 13px sans-serif';
+            ctx.fillText(this.p2pNotice, cx, midY + 145);
+        }
+    }
+
+    handleP2PMessage(data) {
+        if (data.type === 'SYNC_INIT') {
+            if (data.gridSize && data.gridSize !== this.gridSize) {
+                this.gridSize = data.gridSize;
+                this.updateLayout();
+            }
+            this.grid = data.grid;
+            this.nextColors = data.nextColors;
+            this.score = 0;
+            this.aiScore = 0;
+            this.turn = 'opponent';
+            this.selected = null;
+            this.movingAnim = null;
+            this.spawnAnims = [];
+            this.popAnims = [];
+            this.isGameOver = false;
+        } else if (data.type === 'MOVE') {
+            const path = this.findPath(data.fromR, data.fromC, data.toR, data.toC);
+            if (path && path.length > 1) {
+                this.startBallMove(data.fromR, data.fromC, path, data.color, 'opponent', true);
+            }
+        } else if (data.type === 'SPAWN') {
+            for (let i = 0; i < data.spawns.length; i++) {
+                const s = data.spawns[i];
+                this.grid[s.r][s.c] = s.color;
+                if (this.animationsEnabled) {
+                    this.spawnAnims.push({
+                        r: s.r,
+                        c: s.c,
+                        progress: 0
+                    });
+                }
+            }
+            this.nextColors = data.nextColors;
+            this.checkAndClearLines(data.owner);
+            if (this.getEmptyCells().length === 0) {
+                this.finishMatch();
+            } else {
+                this.turn = (data.owner === 'player') ? 'opponent' : 'player';
+            }
+        }
     }
 
     updateLayout() {
@@ -72,7 +444,11 @@ class ColorLinesGame {
         this.boardY = Math.floor(topSpace + (availH - this.boardPx) / 2);
     }
 
-    resetGame() {
+    resetGame(broadcast = true) {
+        if (this.isP2P && !this.isHost && broadcast) {
+            return;
+        }
+
         this.grid = [];
         for (let r = 0; r < this.gridSize; r++) {
             this.grid.push(new Array(this.gridSize).fill(-1));
@@ -92,6 +468,15 @@ class ColorLinesGame {
         this.nextColors = this.generateNextColors();
         this.spawnBalls(this.nextColors, false, 'player');
         this.nextColors = this.generateNextColors();
+
+        if (this.isP2P && this.isHost && this.p2pConnected && broadcast) {
+            this.p2p.send({
+                type: 'SYNC_INIT',
+                gridSize: this.gridSize,
+                grid: this.grid,
+                nextColors: this.nextColors
+            });
+        }
     }
 
     generateNextColors() {
@@ -106,17 +491,23 @@ class ColorLinesGame {
         const empty = [];
         for (let r = 0; r < this.gridSize; r++) {
             for (let c = 0; c < this.gridSize; c++) {
-                if (this.grid[r][c] === -1)
+                if (this.grid[r][c] === -1) {
                     empty.push({
                         r: r,
                         c: c
                     });
+                }
             }
         }
         return empty;
     }
 
     spawnBalls(colors, checkLinesAfter, owner) {
+        if (this.isP2P && !this.isHost && checkLinesAfter) {
+            return;
+        }
+
+        const spawns = [];
         for (let i = 0; i < colors.length; i++) {
             const empty = this.getEmptyCells();
             if (empty.length === 0)
@@ -124,6 +515,11 @@ class ColorLinesGame {
 
             const pick = empty[Math.floor(Math.random() * empty.length)];
             this.grid[pick.r][pick.c] = colors[i];
+            spawns.push({
+                r: pick.r,
+                c: pick.c,
+                color: colors[i]
+            });
 
             if (this.animationsEnabled) {
                 this.spawnAnims.push({
@@ -136,6 +532,17 @@ class ColorLinesGame {
 
         if (checkLinesAfter) {
             this.checkAndClearLines(owner);
+        }
+
+        if (this.isP2P && this.isHost && checkLinesAfter && this.p2pConnected) {
+            this.nextColors = this.generateNextColors();
+            const guestOwner = (owner === 'player') ? 'opponent' : 'player';
+            this.p2p.send({
+                type: 'SPAWN',
+                spawns: spawns,
+                nextColors: this.nextColors,
+                owner: guestOwner
+            });
         }
 
         if (this.getEmptyCells().length === 0) {
@@ -151,10 +558,13 @@ class ColorLinesGame {
         if (this.vsAI && this.score > this.aiScore) {
             this.aiWins++;
             localStorage.setItem('linesAiWins', String(this.aiWins));
+        } else if (this.isP2P && this.score > this.aiScore) {
+            this.p2pWins++;
+            localStorage.setItem('linesP2pWins', String(this.p2pWins));
         }
 
         if (typeof Sound !== 'undefined') {
-            const won = !this.vsAI || this.score >= this.aiScore;
+            const won = (!this.vsAI && !this.isP2P) || this.score >= this.aiScore;
             Sound.play(won ? 'win' : 'boom');
         }
     }
@@ -279,7 +689,7 @@ class ColorLinesGame {
         if (bestMove) {
             const path = this.findPath(bestMove.fromR, bestMove.fromC, bestMove.toR, bestMove.toC);
             if (path && path.length > 1) {
-                this.startBallMove(bestMove.fromR, bestMove.fromC, path, bestMove.color, 'ai');
+                this.startBallMove(bestMove.fromR, bestMove.fromC, path, bestMove.color, 'ai', false);
                 return;
             }
         }
@@ -287,17 +697,25 @@ class ColorLinesGame {
         this.finishMatch();
     }
 
-    startBallMove(fromR, fromC, path, color, owner) {
+    startBallMove(fromR, fromC, path, color, owner, isRemote = false) {
         this.grid[fromR][fromC] = -1;
         this.selected = null;
-
+        if (this.isP2P && !isRemote && this.p2pConnected) {
+            const dest = path[path.length - 1];
+            this.p2p.send({
+                type: 'MOVE',
+                fromR: fromR,
+                fromC: fromC,
+                toR: dest.r,
+                toC: dest.c,
+                color: color
+            });
+        }
         if (!this.animationsEnabled) {
             const dest = path[path.length - 1];
             this.completeBallMove(dest, color, owner);
             return;
         }
-
-        // 95 мс на каждую клетку пути — шарик катится плавно и не носится по полю
         const totalDuration = Math.max(220, (path.length - 1) * 95);
         this.movingAnim = {
             color: color,
@@ -311,16 +729,18 @@ class ColorLinesGame {
     completeBallMove(dest, color, owner) {
         this.grid[dest.r][dest.c] = color;
         this.movingAnim = null;
-
         const cleared = this.checkAndClearLines(owner);
         if (!cleared) {
             this.spawnBalls(this.nextColors, true, owner);
-            this.nextColors = this.generateNextColors();
-
-            if (this.vsAI && !this.isGameOver) {
+            if (!this.isP2P) {
+                this.nextColors = this.generateNextColors();
+            }
+            if ((this.vsAI || this.isP2P) && !this.isGameOver) {
                 if (owner === 'player') {
-                    this.turn = 'ai';
-                    this.aiThinkTimer = this.animationsEnabled ? 420 : 180;
+                    this.turn = this.vsAI ? 'ai' : 'opponent';
+                    if (this.vsAI) {
+                        this.aiThinkTimer = this.animationsEnabled ? 420 : 180;
+                    }
                 } else {
                     this.turn = 'player';
                 }
@@ -332,8 +752,9 @@ class ColorLinesGame {
 
     getAllReachable(startR, startC) {
         const visited = [];
-        for (let r = 0; r < this.gridSize; r++)
+        for (let r = 0; r < this.gridSize; r++) {
             visited.push(new Array(this.gridSize).fill(false));
+        }
         const queue = [{
                 r: startR,
                 c: startC
@@ -407,6 +828,7 @@ class ColorLinesGame {
         const keys = Object.keys(toRemove);
         if (keys.length === 0)
             return false;
+
         for (let i = 0; i < keys.length; i++) {
             const cell = toRemove[keys[i]];
             if (this.animationsEnabled) {
@@ -419,20 +841,23 @@ class ColorLinesGame {
             }
             this.grid[cell.r][cell.c] = -1;
         }
+
         const gained = keys.length * 2 + Math.max(0, keys.length - 5) * 3;
-        if (owner === 'ai') {
+        if (owner === 'ai' || owner === 'opponent') {
             this.aiScore += gained;
         } else {
             this.score += gained;
-            if (this.score > this.bestScore) {
+            if (!this.isP2P && this.score > this.bestScore) {
                 this.bestScore = this.score;
                 localStorage.setItem(this.recordKey, String(this.bestScore));
             }
         }
+
         if (typeof Sound !== 'undefined')
             Sound.play('eat');
         return true;
     }
+
     handleLeftClick(mx, my) {
         for (let i = 0; i < this.buttons.length; i++) {
             const b = this.buttons[i];
@@ -443,7 +868,11 @@ class ColorLinesGame {
                 return;
             }
         }
-        if (this.isGameOver || this.movingAnim || (this.vsAI && this.turn === 'ai'))
+        if (this.isGameOver || this.movingAnim)
+            return;
+        if (this.vsAI && this.turn === 'ai')
+            return;
+        if (this.isP2P && (!this.p2pConnected || this.turn !== 'player'))
             return;
         const c = Math.floor((mx - this.boardX) / this.cellSize);
         const r = Math.floor((my - this.boardY) / this.cellSize);
@@ -463,7 +892,7 @@ class ColorLinesGame {
             const path = this.findPath(this.selected.r, this.selected.c, r, c);
             if (path && path.length > 1) {
                 const ballColor = this.grid[this.selected.r][this.selected.c];
-                this.startBallMove(this.selected.r, this.selected.c, path, ballColor, 'player');
+                this.startBallMove(this.selected.r, this.selected.c, path, ballColor, 'player', false);
             } else {
                 if (this.animationsEnabled) {
                     this.blockedCell = {
@@ -477,11 +906,15 @@ class ColorLinesGame {
             }
         }
     }
+
     handleKeyDown(key) {
         if (key.toLowerCase() === 'r' || key.toLowerCase() === 'к') {
-            this.resetGame();
+            if (!this.isP2P || this.isHost) {
+                this.resetGame(true);
+            }
         }
     }
+
     drawBall(cx, cy, radius, colorIdx, scale) {
         const ctx = this.ctx;
         const pal = this.palette[colorIdx % this.palette.length];
@@ -518,7 +951,6 @@ class ColorLinesGame {
                 this.makeAIMove();
             }
         }
-        // Сверхплавная анимация перемещения по кривой easeInOut
         if (this.movingAnim) {
             this.movingAnim.elapsed += dt;
             if (this.movingAnim.elapsed >= this.movingAnim.duration) {
@@ -541,45 +973,58 @@ class ColorLinesGame {
             if (this.blockedCell.timer <= 0)
                 this.blockedCell = null;
         }
+        // Заголовок
         ctx.fillStyle = theme.text;
         ctx.font = 'bold 26px sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(this.vsAI ? '🔮 Цветные линии: Дуэль с ИИ' : '🔮 Цветные линии', cx, 42);
+        let titleText = '🔮 Цветные линии';
+        if (this.vsAI)
+            titleText = '🔮 Цветные линии: Дуэль с ИИ';
+        else if (this.isP2P)
+            titleText = '🔮 Цветные линии: P2P Дуэль';
+        ctx.fillText(titleText, cx, 42);
+        // Статус и счёт
         if (this.vsAI) {
             const turnText = this.turn === 'player' ? '🟢 ВАШ ХОД' : '🤖 ХОД ИИ...';
             ctx.fillStyle = this.turn === 'player' ? '#22c55e' : '#f59e0b';
             ctx.font = 'bold 15px sans-serif';
             ctx.fillText('Вы: ' + this.score + '  |  ИИ: ' + this.aiScore + '  |  Побед: ' + this.aiWins + '  |  ' + turnText, cx, 72);
+        } else if (this.isP2P) {
+            const turnText = !this.p2pConnected
+                 ? '⏳ ОЖИДАНИЕ ПОДКЛЮЧЕНИЯ'
+                 : (this.turn === 'player' ? '🟢 ВАШ ХОД' : '🟠 ХОД СОПЕРНИКА...');
+            ctx.fillStyle = this.turn === 'player' && this.p2pConnected ? '#22c55e' : '#f59e0b';
+            ctx.font = 'bold 15px sans-serif';
+            ctx.fillText('Вы: ' + this.score + '  |  Соперник: ' + this.aiScore + '  |  Побед: ' + this.p2pWins + '  |  ' + turnText, cx, 72);
         } else {
             ctx.fillStyle = theme.subtext;
             ctx.font = 'bold 15px sans-serif';
             ctx.fillText('Счёт: ' + this.score + '   |   Рекорд: ' + this.bestScore, cx, 72);
         }
+        // Превью следующих цветов
         const previewW = 84 + this.nextColors.length * 34;
         const previewH = 38;
         const previewX = cx - previewW / 2;
         const previewY = 88;
-
         ctx.fillStyle = theme.cardBg;
         ctx.fillRect(previewX, previewY, previewW, previewH);
         ctx.strokeStyle = theme.border;
         ctx.lineWidth = 1.5;
         ctx.strokeRect(previewX, previewY, previewW, previewH);
-
         ctx.fillStyle = theme.subtext;
         ctx.font = 'bold 12px sans-serif';
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
         ctx.fillText('След.:', previewX + 12, previewY + previewH / 2);
-
         for (let i = 0; i < this.nextColors.length; i++) {
             this.drawBall(previewX + 70 + i * 34, previewY + previewH / 2, 11, this.nextColors[i], 1);
         }
         ctx.textBaseline = 'alphabetic';
-
+        // Рамка доски
+        const isOpponentTurn = (this.vsAI && this.turn === 'ai') || (this.isP2P && this.turn === 'opponent');
         ctx.fillStyle = theme.cardBg;
         ctx.fillRect(this.boardX - 6, this.boardY - 6, this.boardPx + 12, this.boardPx + 12);
-        ctx.strokeStyle = this.vsAI && this.turn === 'ai' ? '#f59e0b' : theme.border;
+        ctx.strokeStyle = isOpponentTurn ? '#f59e0b' : theme.border;
         ctx.lineWidth = 2;
         ctx.strokeRect(this.boardX - 6, this.boardY - 6, this.boardPx + 12, this.boardPx + 12);
         const ballRadius = this.cellSize * 0.37;
@@ -604,7 +1049,6 @@ class ColorLinesGame {
                     for (let s = 0; s < this.spawnAnims.length; s++) {
                         if (this.spawnAnims[s].r === r && this.spawnAnims[s].c === c) {
                             const t = Math.min(1, this.spawnAnims[s].progress);
-                            // Плавное пружинящее появление (easeOutBack)
                             spawnScale = 1 + 0.18 * Math.sin(t * Math.PI) * (1 - t) - Math.pow(1 - t, 3);
                             break;
                         }
@@ -625,7 +1069,6 @@ class ColorLinesGame {
         }
         if (this.movingAnim) {
             const rawT = Math.min(1, this.movingAnim.elapsed / this.movingAnim.duration);
-            // Плавная S-кривая скорости (easeInOutSine)
             const smoothT =  - (Math.cos(Math.PI * rawT) - 1) / 2;
             const maxSeg = this.movingAnim.path.length - 1;
             const exactPos = smoothT * maxSeg;
@@ -650,23 +1093,27 @@ class ColorLinesGame {
             this.drawBall(px, py, ballRadius, pop.color, 1 + (1 - ratio) * 0.45);
             ctx.globalAlpha = 1;
         }
+        // Нижние кнопки управления
         const footerY = this.boardY + this.boardPx + 22;
-        ctx.fillStyle = theme.btnBg;
+        const canReset = !this.isP2P || (this.isHost && this.p2pConnected);
+        ctx.fillStyle = canReset ? theme.btnBg : '#475569';
         ctx.fillRect(cx - 175, footerY, 165, 42);
         ctx.fillStyle = '#ffffff';
         ctx.font = 'bold 15px sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('🔄 Новая игра', cx - 92, footerY + 21);
-        this.buttons.push({
-            x: cx - 175,
-            y: footerY,
-            w: 165,
-            h: 42,
-            onClick: () => {
-                this.resetGame();
-            }
-        });
+        ctx.fillText(this.isP2P && !this.isHost ? '🔒 Ждём Хоста' : '🔄 Новая игра', cx - 92, footerY + 21);
+        if (canReset) {
+            this.buttons.push({
+                x: cx - 175,
+                y: footerY,
+                w: 165,
+                h: 42,
+                onClick: () => {
+                    this.resetGame(true);
+                }
+            });
+        }
         ctx.fillStyle = theme.secBtnBg;
         ctx.fillRect(cx + 10, footerY, 165, 42);
         ctx.fillStyle = theme.secBtnText;
@@ -678,21 +1125,29 @@ class ColorLinesGame {
             w: 165,
             h: 42,
             onClick: () => {
+                this.destroy();
                 if (typeof this.onExit === 'function')
                     this.onExit();
             }
         });
+        // Оверлей P2P-подключения (обмен ключами)
+        if (this.isP2P && !this.p2pConnected) {
+            this.drawP2POverlay(ctx, cx);
+            return;
+        }
+        // Оверлей окончания игры
         if (this.isGameOver) {
             ctx.fillStyle = 'rgba(2, 6, 23, 0.82)';
             ctx.fillRect(this.boardX, this.boardY, this.boardPx, this.boardPx);
             let endTitle = 'Поле заполнено!';
             let titleCol = '#f87171';
-            if (this.vsAI) {
+            if (this.vsAI || this.isP2P) {
+                const oppName = this.vsAI ? 'ИИ' : 'соперником';
                 if (this.score > this.aiScore) {
-                    endTitle = '🏆 Победа над ИИ!';
+                    endTitle = '🏆 Победа над ' + oppName + '!';
                     titleCol = '#4ade80';
                 } else if (this.score < this.aiScore) {
-                    endTitle = '🤖 ИИ победил!';
+                    endTitle = this.vsAI ? '🤖 ИИ победил!' : '😔 Соперник победил!';
                     titleCol = '#f87171';
                 } else {
                     endTitle = '🤝 Ничья!';
@@ -700,37 +1155,43 @@ class ColorLinesGame {
                 }
             }
             ctx.fillStyle = titleCol;
-            ctx.font = 'bold 30px sans-serif';
+            ctx.font = 'bold 28px sans-serif';
             ctx.textAlign = 'center';
             ctx.fillText(endTitle, cx, this.boardY + this.boardPx / 2 - 28);
             ctx.fillStyle = '#f8fafc';
             ctx.font = 'bold 18px sans-serif';
-            const scoreInfo = this.vsAI
-                 ? ('Вы: ' + this.score + '  —  ИИ: ' + this.aiScore)
-                 : ('Ваш счёт: ' + this.score);
+            const scoreInfo = (this.vsAI || this.isP2P)
+             ? ('Вы: ' + this.score + '  —  ' + (this.vsAI ? 'ИИ: ' : 'Соперник: ') + this.aiScore)
+             : ('Ваш счёт: ' + this.score);
             ctx.fillText(scoreInfo, cx, this.boardY + this.boardPx / 2 + 12);
-            ctx.fillStyle = '#3b82f6';
-            ctx.fillRect(cx - 100, this.boardY + this.boardPx / 2 + 38, 200, 42);
-            ctx.fillStyle = '#ffffff';
-            ctx.font = 'bold 15px sans-serif';
-            ctx.textBaseline = 'middle';
-            ctx.fillText('Сыграть ещё раз', cx, this.boardY + this.boardPx / 2 + 59);
-            ctx.textBaseline = 'alphabetic';
-            this.buttons.push({
-                x: cx - 100,
-                y: this.boardY + this.boardPx / 2 + 38,
-                w: 200,
-                h: 42,
-                onClick: () => {
-                    this.resetGame();
-                }
-            });
+            if (!this.isP2P || this.isHost) {
+                ctx.fillStyle = '#3b82f6';
+                ctx.fillRect(cx - 100, this.boardY + this.boardPx / 2 + 38, 200, 42);
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 15px sans-serif';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('Сыграть ещё раз', cx, this.boardY + this.boardPx / 2 + 59);
+                ctx.textBaseline = 'alphabetic';
+                this.buttons.push({
+                    x: cx - 100,
+                    y: this.boardY + this.boardPx / 2 + 38,
+                    w: 200,
+                    h: 42,
+                    onClick: () => {
+                        this.resetGame(true);
+                    }
+                });
+            } else {
+                ctx.fillStyle = '#94a3b8';
+                ctx.font = '14px sans-serif';
+                ctx.fillText('Ожидание перезапуска от Хоста...', cx, this.boardY + this.boardPx / 2 + 58);
+            }
         }
     }
 }
 registerGame({
-    id: 'color_lines',
-    title: '🔮 Цветные линии',
+    id: 'color_lines_online',
+    title: '🔮 Цветные линии (Онлайн)',
     config: {
         gridSize: 9,
         colorsCount: 7,
@@ -738,6 +1199,16 @@ registerGame({
         vsAI: 0,
         animations: 1
     },
+    extraButtons: [{
+            label: '🌐 Онлайн',
+            variant: 'secondary',
+            onClick: function (cfg, launchWithExtra) {
+                launchWithExtra({
+                    onlineMode: true
+                });
+            }
+        }
+    ],
     presets: [{
             label: 'Лёгкий (7×7)',
             values: {
@@ -799,16 +1270,18 @@ registerGame({
     },
     getRecord: function () {
         const solo = localStorage.getItem('linesBest_9_7') || '0';
-        const wins = localStorage.getItem('linesAiWins') || '0';
-        return 'Соло: ' + solo + ' | Побед над ИИ: ' + wins;
+        const aiWins = localStorage.getItem('linesAiWins') || '0';
+        const p2pWins = localStorage.getItem('linesP2pWins') || '0';
+        return 'Соло: ' + solo + ' | ИИ: ' + aiWins + ' | P2P: ' + p2pWins;
     },
     resetRecord: function () {
         Object.keys(localStorage).forEach(function (k) {
-            if (k.startsWith('linesBest_') || k === 'linesAiWins')
+            if (k.startsWith('linesBest_') || k === 'linesAiWins' || k === 'linesP2pWins') {
                 localStorage.removeItem(k);
+            }
         });
     },
     create: function (canvas, ctx, onExit, config) {
-        return new ColorLinesGame(canvas, ctx, onExit, config);
+        return new ColorLinesGame_online(canvas, ctx, onExit, config);
     }
 });

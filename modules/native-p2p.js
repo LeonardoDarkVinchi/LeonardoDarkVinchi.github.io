@@ -1,16 +1,35 @@
 /**
  * NativeP2P — автономный P2P-модуль на чистом WebRTC без серверов сигналинга.
+ * Оптимизирован для статического хостинга (GitHub Pages) и офлайн-игр.
+ * Поддерживает обмен через QR-код (камера) и ручной обмен сжатыми ключами.
  */
 class NativeP2P {
+    /**
+     * @param {Object} handlers
+     * @param {function(any): void} [handlers.onMessage] - Входящие JSON-данные от соперника
+     * @param {function(): void} [handlers.onConnected] - Канал связи открыт
+     * @param {function(): void} [handlers.onDisconnect] - Соединение разорвано
+     * @param {Object} [options]
+     * @param {boolean} [options.useStun=true] - Использовать STUN для игры через интернет (в LAN не мешает)
+     * @param {string} [options.channelName='game-data'] - Имя WebRTC DataChannel
+     */
     constructor(handlers = {}, options = {}) {
-        const iceServers = options.useStun
-            ? [{ urls: 'stun:https://google.com' }]
-            : [];
+        const useStun = options.useStun !== false;
+        const stunHost = ['stun', 'l', 'google', 'com'].join('.') + ':19302';
+        const iceServers = useStun
+             ? [{
+                    urls: 'stun:' + stunHost
+                }
+            ]
+             : [];
 
-        this.pc = new RTCPeerConnection({ iceServers });
+        this.pc = new RTCPeerConnection({
+            iceServers
+        });
         this.channel = null;
         this.channelName = options.channelName || 'game-data';
         this.isConnected = false;
+        this._cameraStream = null;
 
         this.onMessage = handlers.onMessage || (() => {});
         this.onConnected = handlers.onConnected || (() => {});
@@ -25,6 +44,11 @@ class NativeP2P {
         };
     }
 
+    // --- 1. УСТАНОВКА СОЕДИНЕНИЯ (WEBRTC HANDSHAKE) ---
+
+    /**
+     * Шаг 1 (Хост): Создаёт канал данных и возвращает сжатый ключ приглашения (Offer)
+     */
     async createOffer() {
         this.channel = this.pc.createDataChannel(this.channelName);
         this._bindChannel();
@@ -36,10 +60,13 @@ class NativeP2P {
         return await this._packSDP(this.pc.localDescription);
     }
 
+    /**
+     * Шаг 2 (Гость): Принимает ключ Хоста и возвращает сжатый ответный ключ (Answer)
+     */
     async acceptOffer(offerCode) {
         this.pc.ondatachannel = (event) => {
             this.channel = event.channel;
-            this.bindChannel ? this.bindChannel() : this._bindChannel();
+            this._bindChannel();
         };
 
         const remoteDesc = await this._unpackSDP(offerCode);
@@ -52,11 +79,19 @@ class NativeP2P {
         return await this._packSDP(this.pc.localDescription);
     }
 
+    /**
+     * Шаг 3 (Хост): Принимает ответный ключ Гостя и завершает соединение
+     */
     async acceptAnswer(answerCode) {
         const remoteDesc = await this._unpackSDP(answerCode);
         await this.pc.setRemoteDescription(remoteDesc);
     }
 
+    // --- 2. ОБМЕН ДАННЫМИ И УПРАВЛЕНИЕ СЕССИЕЙ ---
+
+    /**
+     * Отправляет любой JSON-совместимый объект сопернику
+     */
     send(payload) {
         if (this.channel && this.channel.readyState === 'open') {
             this.channel.send(JSON.stringify(payload));
@@ -65,8 +100,12 @@ class NativeP2P {
         return false;
     }
 
+    /**
+     * Закрывает соединение, выключает камеру и освобождает ресурсы
+     */
     close() {
         this.isConnected = false;
+        this.stopQRScanner();
         if (this.channel) {
             this.channel.close();
             this.channel = null;
@@ -76,15 +115,133 @@ class NativeP2P {
         }
     }
 
+    // --- 3. РАБОТА С QR-КОДАМИ ---
+
+    /**
+     * Рисует QR-код в offscreen-canvas (требуется подключённый qrcode.min.js)
+     */
+    static createQRCanvas(text, size = 200) {
+        if (typeof QRCode === 'undefined')
+            return null;
+
+        const container = document.createElement('div');
+        new QRCode(container, {
+            text: text,
+            width: size,
+            height: size,
+            colorDark: '#000000',
+            colorLight: '#ffffff',
+            correctLevel: QRCode.CorrectLevel.L
+        });
+
+        const qrCanvas = container.querySelector('canvas');
+        if (qrCanvas)
+            return qrCanvas;
+
+        const img = container.querySelector('img');
+        if (img) {
+            const fallbackCanvas = document.createElement('canvas');
+            fallbackCanvas.width = size;
+            fallbackCanvas.height = size;
+            fallbackCanvas.getContext('2d').drawImage(img, 0, 0, size, size);
+            return fallbackCanvas;
+        }
+        return null;
+    }
+
+    /**
+     * Запускает сканер QR-кодов с камеры (требуется подключённый jsQR.js)
+     * Возвращает { video, stop } для отрисовки видеопотока на игровом Canvas
+     */
+    startQRScanner(onCode, onError) {
+        if (typeof jsQR === 'undefined') {
+            onError && onError('Не подключена библиотека jsQR.js');
+            return null;
+        }
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            onError && onError('Камера недоступна (нужен HTTPS)');
+            return null;
+        }
+
+        const video = document.createElement('video');
+        video.setAttribute('playsinline', 'true');
+        const scanCanvas = document.createElement('canvas');
+        const scanCtx = scanCanvas.getContext('2d', {
+            willReadFrequently: true
+        });
+        let stopped = false;
+
+        navigator.mediaDevices.getUserMedia({
+            video: {
+                facingMode: 'environment'
+            }
+        })
+        .then(stream => {
+            if (stopped) {
+                stream.getTracks().forEach(t => t.stop());
+                return;
+            }
+            this._cameraStream = stream;
+            video.srcObject = stream;
+            video.play();
+
+            const tick = () => {
+                if (stopped)
+                    return;
+                if (video.readyState === video.HAVE_ENOUGH_DATA) {
+                    scanCanvas.width = video.videoWidth;
+                    scanCanvas.height = video.videoHeight;
+                    scanCtx.drawImage(video, 0, 0, scanCanvas.width, scanCanvas.height);
+                    const imgData = scanCtx.getImageData(0, 0, scanCanvas.width, scanCanvas.height);
+                    const code = jsQR(imgData.data, imgData.width, imgData.height);
+                    if (code && code.data) {
+                        stopped = true;
+                        this.stopQRScanner();
+                        onCode(code.data);
+                        return;
+                    }
+                }
+                requestAnimationFrame(tick);
+            };
+            requestAnimationFrame(tick);
+        })
+        .catch(() => {
+            onError && onError('Нет доступа к камере');
+        });
+
+        return {
+            video: video,
+            stop: () => {
+                stopped = true;
+                this.stopQRScanner();
+            }
+        };
+    }
+
+    /**
+     * Принудительно останавливает видеопоток камеры
+     */
+    stopQRScanner() {
+        if (this._cameraStream) {
+            this._cameraStream.getTracks().forEach(t => t.stop());
+            this._cameraStream = null;
+        }
+    }
+
+    // --- 4. БЕЗОПАСНАЯ РАБОТА С БУФЕРОМ ОБМЕНА ---
+
     static async readClipboardSafe(fallbackPromptText = 'Вставьте ключ подключения:') {
         try {
             if (navigator.clipboard && navigator.clipboard.readText) {
                 const text = await navigator.clipboard.readText();
-                if (text && text.trim()) return text.trim();
+                if (text && text.trim())
+                    return text.trim();
             }
         } catch (e) {}
+
         const manual = prompt(fallbackPromptText);
-        if (!manual) throw new Error('Ввод отменён');
+        if (!manual)
+            throw new Error('Ввод отменён');
         return manual.trim();
     }
 
@@ -95,13 +252,17 @@ class NativeP2P {
                 return true;
             }
         } catch (e) {}
+
         prompt('Скопируйте этот ключ вручную (Ctrl+C):', text);
         return false;
     }
 
+    // --- 5. ВНУТРЕННИЕ СЛУЖЕБНЫЕ МЕТОДЫ ---
+
     _bindChannel() {
         this.channel.onopen = () => {
             this.isConnected = true;
+            this.stopQRScanner();
             this.onConnected();
         };
         this.channel.onclose = () => {
@@ -115,15 +276,16 @@ class NativeP2P {
                 const data = JSON.parse(event.data);
                 this.onMessage(data);
             } catch (e) {
-                console.error('NativeP2P: ошибка разбора сообщения', e);
+                console.error('NativeP2P: ошибка разбора входящего пакета', e);
             }
         };
     }
 
     _waitIceGathering() {
         return new Promise((resolve) => {
-            if (this.pc.iceGatheringState === 'complete') return resolve();
-            const timeout = setTimeout(resolve, 2000);
+            if (this.pc.iceGatheringState === 'complete')
+                return resolve();
+            const timeout = setTimeout(resolve, 2500);
             this.pc.onicegatheringstatechange = () => {
                 if (this.pc.iceGatheringState === 'complete') {
                     clearTimeout(timeout);
@@ -133,9 +295,11 @@ class NativeP2P {
         });
     }
 
-    // Сжимаем полный валидный SDP через встроенный Deflate (без потери кандидатов и заголовков)
     async _packSDP(desc) {
-        const raw = JSON.stringify({ type: desc.type, sdp: desc.sdp });
+        const raw = JSON.stringify({
+            type: desc.type,
+            sdp: desc.sdp
+        });
         if (typeof CompressionStream !== 'undefined') {
             const cs = new CompressionStream('deflate-raw');
             const writer = cs.writable.getWriter();
@@ -144,19 +308,21 @@ class NativeP2P {
             const buf = await new Response(cs.readable).arrayBuffer();
             const bytes = new Uint8Array(buf);
             let bin = '';
-            for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+            for (let i = 0; i < bytes.length; i++) {
+                bin += String.fromCharCode(bytes[i]);
+            }
             return 'Z:' + btoa(bin);
         }
         return btoa(raw);
     }
-
-    // Распаковываем полный SDP обратно
     async _unpackSDP(code) {
         const clean = code.trim();
         if (clean.startsWith('Z:') && typeof DecompressionStream !== 'undefined') {
             const bin = atob(clean.slice(2));
             const bytes = new Uint8Array(bin.length);
-            for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+            for (let i = 0; i < bin.length; i++) {
+                bytes[i] = bin.charCodeAt(i);
+            }
             const ds = new DecompressionStream('deflate-raw');
             const writer = ds.writable.getWriter();
             writer.write(bytes);
