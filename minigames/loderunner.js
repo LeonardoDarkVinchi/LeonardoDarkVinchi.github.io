@@ -34,6 +34,8 @@ class LodeRunnerGame {
         this.customLevels = this.loadCustomLevels();
         this.rebuildLevelsList();
         this.highScore = Number(localStorage.getItem('lodeRunnerHighScore')) || 0;
+        this.playerSpeed = 6;
+        this.guardSpeedRatio = 0.75;
 
         this.keys = {};
         this.buttons = new Array();
@@ -432,7 +434,8 @@ class LodeRunnerGame {
                         y: r,
                         dir: 1,
                         isMoving: false,
-                        dropTimer: 0
+                        dropTimer: 0,
+                        diggingTimer: 0
                     };
                     this.grid[r][c] = '.';
                 } else if (ch === 'E') {
@@ -475,50 +478,66 @@ class LodeRunnerGame {
         }
         return null;
     }
+
     canStandAt(x, y, isDropping, ignoreGuard) {
         const c = Math.round(x);
         const r = Math.round(y);
         const curTile = (this.grid[r] && this.grid[r][c]) || '.';
+        const belowTile = (this.grid[r + 1] && this.grid[r + 1][c]) || '.';
 
+        // Внутри клетки с лестницей персонаж держится в любой точке
         if (curTile === 'H')
             return true;
 
-        if (curTile === '-' && !isDropping && Math.abs(y - r) <= 0.12)
+        // Над верхним торцом лестницы (в клетке r, когда прямо снизу в r + 1 стоит 'H'):
+        // персонаж может стоять на самом верху (y === r) и плавно подниматься/спускаться к нему (y >= r)
+        if (belowTile === 'H' && !(r > y))
             return true;
+
+        // На перекладине '-' держимся на её уровне (или при подъёме снизу)
+        if (curTile === '-' && !isDropping) {
+            if (0.14 >= Math.abs(y - r))
+                return true;
+            if (belowTile === 'H' && y > r)
+                return true;
+        }
 
         if (Math.abs(y - r) > 0.08)
             return false;
 
-        // 1. По голове охранника в яме можно спокойно пройти (проверяем ДО пустой ямы!)
         if (this.hasGuardAt(r + 1, c, ignoreGuard || null))
             return true;
 
-        // 2. Если яма пуста (охранника в ней нет) — персонаж проваливается в неё
-        for (let i = 0; i < this.burnedHoles.length; i++) {
-            const hole = this.burnedHoles[i];
-            if (hole.digTimer <= 0 && hole.r === r + 1 && Math.abs(x - hole.c) < 0.42) {
+        for (const hole of this.burnedHoles) {
+            if (
+                !(hole.digTimer > 0) &&
+                hole.r === r + 1 &&
+                0.42 > Math.abs(x - hole.c)) {
                 return false;
             }
         }
 
         if (this.isSolid(r + 1, c))
             return true;
-        if (this.grid[r + 1] && this.grid[r + 1][c] === 'H')
-            return true;
 
         return false;
     }
 
     dig(side) {
+        // Нельзя копать, пока уже идёт прожигание или персонаж падает в воздухе
+        if (this.player.diggingTimer > 0)
+            return;
+        if (!this.canStandAt(this.player.x, this.player.y, this.player.dropTimer > 0))
+            return;
+
         const px = Math.round(this.player.x);
         const py = Math.round(this.player.y);
         const targetC = px + side;
         const targetR = py + 1;
 
-        if (targetC < 0 || targetC >= this.cols || targetR >= this.rows)
+        if (0 > targetC || !(this.cols > targetC) || !(this.rows > targetR))
             return;
 
-        // Нельзя прожигать уже горящую яму
         for (let i = 0; i < this.burnedHoles.length; i++) {
             if (this.burnedHoles[i].c === targetC && this.burnedHoles[i].r === targetR)
                 return;
@@ -526,6 +545,9 @@ class LodeRunnerGame {
 
         if (this.grid[targetR][targetC] === '#' && !this.isSolid(py, targetC)) {
             this.player.dir = side;
+            this.player.isMoving = false;
+            this.player.diggingTimer = 240;
+
             this.burnedHoles.push({
                 r: targetR,
                 c: targetC,
@@ -537,7 +559,6 @@ class LodeRunnerGame {
                 sourceY: this.player.y
             });
 
-            // Сноп искр при ударе лазера в кирпич
             const s = this.cellSize;
             const hitX = this.offsetX + (targetC + 0.5) * s;
             const hitY = this.offsetY + targetR * s + 2;
@@ -616,6 +637,47 @@ class LodeRunnerGame {
             }
         }
     }
+
+    findGuardRespawnPos(guard) {
+        const candidates = [];
+
+        // Проверяем верхние строки уровня (со 2-й по 4-ю строку, индексы 1..3),
+        // чтобы охранник не появился внутри потолка или сразу на голове у игрока
+        for (let r = 1; 4 > r; r++) {
+            if (!(this.rows > r))
+                break;
+
+            for (let c = 1; this.cols - 1 > c; c++) {
+                // Клетка должна быть пустой ('.') и не совпадать с игроком или другим охранником
+                if (this.grid[r][c] === '.') {
+                    const tooCloseToPlayer = 2.5 > Math.abs(this.player.x - c) && 2.5 > Math.abs(this.player.y - r);
+                    const occupiedByGuard = Boolean(this.hasGuardAt(r, c, guard));
+
+                    if (!tooCloseToPlayer && !occupiedByGuard) {
+                        candidates.push({
+                            r: r,
+                            c: c
+                        });
+                    }
+                }
+            }
+
+            // Если на самой верхней доступной строке (r = 1) уже нашлись свободные места — берём их
+            if (candidates.length > 0)
+                break;
+        }
+
+        if (candidates.length > 0) {
+            return candidates[Math.floor(Math.random() * candidates.length)];
+        }
+
+        // Запасной вариант, если весь верх застроен
+        return {
+            r: 1,
+            c: guard.spawnX
+        };
+    }
+
     updateHoles(dt) {
         for (let i = this.burnedHoles.length - 1; i >= 0; i--) {
             const hole = this.burnedHoles[i];
@@ -642,8 +704,9 @@ class LodeRunnerGame {
                         if (g.hasGold) {
                             this.dropGuardGold(g, hole.r - 1, hole.c);
                         }
-                        g.x = g.spawnX;
-                        g.y = 1;
+                        const respawn = this.findGuardRespawnPos(g);
+                        g.x = respawn.c;
+                        g.y = respawn.r;
                         g.trappedTimer = 0;
                         g.dropTimer = 0;
                         g.isMoving = false;
@@ -674,48 +737,179 @@ class LodeRunnerGame {
         }
     }
 
-    updatePlayer(dt) {
-        const speed = 7.5 * (dt / 1000);
-        const p = this.player;
-        p.isMoving = false;
+    moveCharacter(entity, dx, dy, speed, options) {
+        options = options || {};
+        const ignoreGuard = options.ignoreGuard || null;
+        const blockByGuards = Boolean(options.blockByGuards);
+        const dropDuration = options.dropDuration || 180;
 
-        if (p.dropTimer > 0)
-            p.dropTimer = Math.max(0, p.dropTimer - dt);
+        entity.isMoving = false;
+        const c = Math.round(entity.x);
+        const r = Math.round(entity.y);
 
         // 1. Падение (с авто-центровкой в прожжённую яму и проверкой перехода строки)
-        if (!this.canStandAt(p.x, p.y, p.dropTimer > 0)) {
-            let targetC = Math.round(p.x);
-            const fallRow = Math.floor(p.y) + 1;
+        if (!this.canStandAt(entity.x, entity.y, entity.dropTimer > 0, ignoreGuard)) {
+            let targetC = c;
+            const fallRow = Math.floor(entity.y) + 1;
 
-            // Если под ногами открыта прожжённая яма — притягиваем игрока ровно в её центр
-            for (let h = 0; h < this.burnedHoles.length; h++) {
-                const hole = this.burnedHoles[h];
-                if (hole.digTimer <= 0 && hole.r === fallRow && Math.abs(p.x - hole.c) < 0.5) {
+            for (const hole of this.burnedHoles) {
+                if (
+                    !(hole.digTimer > 0) &&
+                    hole.r === fallRow &&
+                    0.5 > Math.abs(entity.x - hole.c)) {
                     targetC = hole.c;
                     break;
                 }
             }
 
-            // Запоминаем номер строки ДО падения в этом кадре
-            const prevFloor = Math.floor(p.y);
+            const prevFloor = Math.floor(entity.y);
+            entity.x += (targetC - entity.x) * Math.min(1, speed * 5);
+            entity.y += speed * 1.15;
+            const nextFloor = Math.floor(entity.y);
 
-            // Плавно смещаем игрока по горизонтали к центру проёма и опускаем вниз
-            p.x += (targetC - p.x) * Math.min(1, speed * 5);
-            p.y += speed * 1.15;
-
-            // Вычисляем номер строки ПОСЛЕ смещения
-            const nextFloor = Math.floor(p.y);
-
-            // Приземляем игрока только если он пересёк границу новой строки (nextFloor > prevFloor)
-            // и на этой новой строке есть твёрдая опора (пол, лестница или голова охранника в яме)
-            if (nextFloor > prevFloor && this.canStandAt(p.x, nextFloor, p.dropTimer > 0)) {
-                p.y = nextFloor;
+            if (
+                nextFloor > prevFloor &&
+                this.canStandAt(entity.x, nextFloor, entity.dropTimer > 0, ignoreGuard)) {
+                entity.y = nextFloor;
             }
 
-            p.isMoving = true;
+            entity.isMoving = true;
+            return true;
+        }
+
+        const curTile = (this.grid[r] && this.grid[r][c]) || '.';
+        const aboveTile = (this.grid[r - 1] && this.grid[r - 1][c]) || 'X';
+        const belowTile = (this.grid[r + 1] && this.grid[r + 1][c]) || 'X';
+
+        const isCellBlocked = (tr, tc) => {
+            if (this.isSolid(tr, tc))
+                return true;
+            if (blockByGuards && this.hasGuardAt(tr, tc, ignoreGuard))
+                return true;
+            return false;
+        };
+
+        // 2. Горизонтальный бег / перехват по шесту
+        if (dx !== 0) {
+            entity.dir = dx;
+            const nextX = entity.x + dx * speed;
+            const neighborCol = c + dx;
+
+            const blockedRight = dx > 0 && (nextX + 0.45 > neighborCol - 0.5);
+            const blockedLeft = 0 > dx && (neighborCol + 0.5 > nextX - 0.45);
+            const hitWall = isCellBlocked(r, neighborCol) && (blockedRight || blockedLeft);
+
+            if (!hitWall) {
+                entity.x = nextX;
+                entity.y += (r - entity.y) * Math.min(1, speed * 4);
+                entity.isMoving = true;
+            } else {
+                const stopX = c + dx * 0.04;
+                if (Math.abs(stopX - entity.x) > 0.005) {
+                    entity.x = stopX;
+                    entity.isMoving = true;
+                }
+            }
+            return entity.isMoving;
+        }
+
+        // 3. Вертикальное движение (лестница и шест)
+        if (dy !== 0) {
+            // Спрыгивание с шеста вниз (только если под шестом НЕ лестница)
+            if (dy === 1 && curTile === '-' && belowTile !== 'H' && !isCellBlocked(r + 1, c)) {
+                entity.dropTimer = dropDuration;
+                entity.y = r + 0.16;
+                entity.isMoving = true;
+                return true;
+            }
+
+            const nearLadderCenter = 0.55 > Math.abs(entity.x - c);
+
+            // Подъём вверх по лестнице или выход на верхний торец лестницы / шест
+            if (
+                dy === -1 &&
+                (curTile === 'H' || belowTile === 'H' || aboveTile === 'H' || (curTile === '-' && entity.y > r)) &&
+                nearLadderCenter) {
+                const nextY = entity.y - speed;
+
+                // Если мы уже стоим на самом верхнем торце лестницы (над 'H', в клетке r),
+                // останавливаемся ровно в центре этой клетки (entity.y = r)
+                if (curTile !== 'H' && curTile !== '-' && belowTile === 'H') {
+                    if (entity.y > r) {
+                        entity.y = Math.max(r, nextY);
+                        entity.x += (c - entity.x) * Math.min(1, speed * 3);
+                        entity.isMoving = true;
+                    }
+                    return entity.isMoving;
+                }
+
+                // Проверяем, не упираемся ли головой в потолок (верхний край персонажа в точке nextY)
+                const headRow = Math.floor(nextY);
+                if (!isCellBlocked(headRow, c)) {
+                    if (curTile === '-' && !(nextY > r)) {
+                        entity.y = r;
+                    } else {
+                        entity.y = nextY;
+                    }
+                    entity.x += (c - entity.x) * Math.min(1, speed * 3);
+                    entity.isMoving = true;
+                } else {
+                    // Упёрлись головой в потолок в строке headRow — останавливаемся ровно под ним (headRow + 1)
+                    const ceilY = headRow + 1;
+                    if (entity.y > ceilY) {
+                        entity.y = ceilY;
+                        entity.x += (c - entity.x) * Math.min(1, speed * 3);
+                        entity.isMoving = true;
+                    }
+                }
+                return entity.isMoving;
+            }
+
+            // Спуск вниз по лестнице
+            if (
+                dy === 1 &&
+                (curTile === 'H' || belowTile === 'H' || !isCellBlocked(r + 1, c)) &&
+                nearLadderCenter) {
+                const nextY = entity.y + speed;
+                // Клетка, в которую заходят ступни при движении вниз: nextY + 0.99
+                // Если стоим на y = 11.0 и жмём вниз, nextY = 11.08 -> footRow = 12 (сразу видит пол!)
+                const footRow = Math.floor(nextY + 0.99);
+
+                if (!isCellBlocked(footRow, c)) {
+                    entity.y = nextY;
+                    entity.x += (c - entity.x) * Math.min(1, speed * 3);
+                    entity.isMoving = true;
+                } else {
+                    // Останавливаемся строго на поверхности пола (footRow - 1, то есть ровно 11.0)
+                    const floorY = footRow - 1;
+                    if (floorY > entity.y) {
+                        entity.y = floorY;
+                        entity.x += (c - entity.x) * Math.min(1, speed * 3);
+                        entity.isMoving = true;
+                    }
+                }
+                return entity.isMoving;
+            }
+        }
+
+        return false;
+    }
+
+    updatePlayer(dt) {
+        const speed = this.playerSpeed * (dt / 1000);
+        const p = this.player;
+
+        if (p.dropTimer > 0)
+            p.dropTimer = Math.max(0, p.dropTimer - dt);
+
+        // Пока идёт копание — перехватываем управление и удерживаем персонажа на месте
+        if (p.diggingTimer > 0) {
+            p.diggingTimer = Math.max(0, p.diggingTimer - dt);
+            p.isMoving = false;
             this.checkGoldAndExit();
             return;
         }
+
         let dx = 0;
         let dy = 0;
 
@@ -728,68 +922,11 @@ class LodeRunnerGame {
         else if (this.keys['arrowdown'] || this.keys['s'] || this.keys['ы'])
             dy = 1;
 
-        const c = Math.round(p.x);
-        const r = Math.round(p.y);
-        const curTile = (this.grid[r] && this.grid[r][c]) || '.';
-        const belowTile = (this.grid[r + 1] && this.grid[r + 1][c]) || 'X';
-
-        // 2. Горизонтальный бег
-        if (dx !== 0) {
-            p.dir = dx;
-            const nextX = p.x + dx * speed;
-            const neighborCol = c + dx;
-
-            // Проверяем, упирается ли край персонажа (радиус 0.45) в твёрдую соседнюю клетку
-            const hitWall = this.isSolid(r, neighborCol) && (
-                    (dx > 0 && nextX + 0.45 > neighborCol - 0.5) ||
-                    (dx < 0 && nextX - 0.45 < neighborCol + 0.5));
-
-            if (!hitWall) {
-                p.x = nextX;
-                p.y += (r - p.y) * Math.min(1, speed * 4);
-                p.isMoving = true;
-            } else {
-                // Останавливаемся строго у границы своей клетки c (максимум ±0.05 от центра, либо вплотную к краю 0.49)
-                // Используем c + dx * 0.05 или c + dx * 0.04, чтобы визуально касаться стены и при этом Math.round(p.x) === c!
-                const stopX = c + dx * 0.04;
-                if (Math.abs(stopX - p.x) > 0.005) {
-                    p.x = stopX;
-                    p.isMoving = true;
-                }
-            }
-        }
-
-        // 3. Вертикальное движение (лестница или спрыгивание с троса)
-        else if (dy !== 0) {
-            // Спрыгивание с перекладины вниз
-            if (dy === 1 && curTile === '-' && !this.isSolid(r + 1, c)) {
-                p.dropTimer = 180;
-                p.y = r + 0.16;
-                p.isMoving = true;
-            } else if (dy === -1 && curTile === 'H' && Math.abs(p.x - c) < 0.42) {
-                const nextY = p.y - speed;
-                const checkRow = Math.floor(nextY);
-                if (!this.isSolid(checkRow, c)) {
-                    p.y = nextY;
-                    p.x += (c - p.x) * Math.min(1, speed * 3);
-                    p.isMoving = true;
-                } else if (p.y > r) {
-                    p.y = r;
-                    p.isMoving = true;
-                }
-            } else if (dy === 1 && (curTile === 'H' || belowTile === 'H' || !this.isSolid(r + 1, c)) && Math.abs(p.x - c) < 0.42) {
-                const nextY = p.y + speed;
-                const checkRow = Math.floor(nextY + 0.48);
-                if (!this.isSolid(checkRow, c)) {
-                    p.y = nextY;
-                    p.x += (c - p.x) * Math.min(1, speed * 3);
-                    p.isMoving = true;
-                } else if (p.y < r) {
-                    p.y = r;
-                    p.isMoving = true;
-                }
-            }
-        }
+        this.moveCharacter(p, dx, dy, speed, {
+            ignoreGuard: null,
+            blockByGuards: false,
+            dropDuration: 180
+        });
 
         this.checkGoldAndExit();
     }
@@ -829,6 +966,7 @@ class LodeRunnerGame {
             }
         }
     }
+
     dropGuardGold(g, targetR, targetC) {
         if (!g.hasGold)
             return;
@@ -855,8 +993,188 @@ class LodeRunnerGame {
         }
     }
 
+    findGuardNextStep(guard) {
+        const startC = Math.round(guard.x);
+        const startR = Math.round(guard.y);
+        const targetC = Math.round(this.player.x);
+        const targetR = Math.round(this.player.y);
+
+        if (startC === targetC && startR === targetR) {
+            const diffX = this.player.x - guard.x;
+            const diffY = this.player.y - guard.y;
+            if (Math.abs(diffX) > Math.abs(diffY) && Math.abs(diffX) > 0.05) {
+                return {
+                    dx: diffX > 0 ? 1 : -1,
+                    dy: 0
+                };
+            }
+            if (Math.abs(diffY) > 0.05) {
+                return {
+                    dx: 0,
+                    dy: diffY > 0 ? 1 : -1
+                };
+            }
+            return {
+                dx: 0,
+                dy: 0
+            };
+        }
+
+        const rows = this.rows;
+        const cols = this.cols;
+        if (0 > startR || !(rows > startR) || 0 > startC || !(cols > startC)) {
+            return {
+                dx: 0,
+                dy: 0
+            };
+        }
+
+        const hasSupportAt = (r, c) => {
+            const tile = (this.grid[r] && this.grid[r][c]) || '.';
+            const below = (this.grid[r + 1] && this.grid[r + 1][c]) || 'X';
+            if (tile === 'H' || tile === '-' || below === 'H')
+                return true;
+            if (this.isSolid(r + 1, c))
+                return true;
+            if (this.hasGuardAt(r + 1, c, guard))
+                return true;
+            return false;
+        };
+
+        const visited = new Uint8Array(rows * cols);
+        const queue = [];
+
+        visited[startR * cols + startC] = 1;
+        queue.push({
+            r: startR,
+            c: startC,
+            hasStep: false,
+            firstDx: 0,
+            firstDy: 0
+        });
+
+        let head = 0;
+        let bestNode = null;
+        let bestDist = Math.abs(startR - targetR) * 2 + Math.abs(startC - targetC);
+
+        while (queue.length > head) {
+            const cur = queue[head++];
+            const r = cur.r;
+            const c = cur.c;
+
+            if (c === targetC && 1 >= Math.abs(r - targetR)) {
+                return {
+                    dx: cur.firstDx,
+                    dy: cur.firstDy
+                };
+            }
+
+            if (cur.hasStep) {
+                const dist = Math.abs(r - targetR) * 2 + Math.abs(c - targetC);
+                if (bestDist > dist) {
+                    bestDist = dist;
+                    bestNode = cur;
+                }
+            }
+
+            if (!hasSupportAt(r, c)) {
+                const nr = r + 1;
+                if (rows > nr && !this.isSolid(nr, c)) {
+                    const idx = nr * cols + c;
+                    if (!visited[idx]) {
+                        visited[idx] = 1;
+                        queue.push({
+                            r: nr,
+                            c: c,
+                            hasStep: true,
+                            firstDx: cur.hasStep ? cur.firstDx : 0,
+                            firstDy: cur.hasStep ? cur.firstDy : 1
+                        });
+                    }
+                }
+                continue;
+            }
+
+            const curTile = (this.grid[r] && this.grid[r][c]) || '.';
+            const belowTile = (this.grid[r + 1] && this.grid[r + 1][c]) || 'X';
+
+            // 1. Вверх по лестнице
+            if ((curTile === 'H' || belowTile === 'H') && r > 0 && !this.isSolid(r - 1, c)) {
+                const nr = r - 1;
+                const idx = nr * cols + c;
+                if (!visited[idx]) {
+                    visited[idx] = 1;
+                    queue.push({
+                        r: nr,
+                        c: c,
+                        hasStep: true,
+                        firstDx: cur.hasStep ? cur.firstDx : 0,
+                        firstDy: cur.hasStep ? cur.firstDy : -1
+                    });
+                }
+            }
+
+            // 2. Влево и вправо
+            const sideDirs = [-1, 1];
+            for (const dir of sideDirs) {
+                const nc = c + dir;
+                if (0 > nc || !(cols > nc))
+                    continue;
+
+                if (!this.isSolid(r, nc)) {
+                    const idx = r * cols + nc;
+                    if (!visited[idx]) {
+                        visited[idx] = 1;
+                        queue.push({
+                            r: r,
+                            c: nc,
+                            hasStep: true,
+                            firstDx: cur.hasStep ? cur.firstDx : dir,
+                            firstDy: cur.hasStep ? cur.firstDy : 0
+                        });
+                    }
+                }
+            }
+
+            // 3. Вниз по лестнице или спрыгивание
+            if (rows > r + 1 && !this.isSolid(r + 1, c)) {
+                const nr = r + 1;
+                const idx = nr * cols + c;
+                if (!visited[idx]) {
+                    visited[idx] = 1;
+                    queue.push({
+                        r: nr,
+                        c: c,
+                        hasStep: true,
+                        firstDx: cur.hasStep ? cur.firstDx : 0,
+                        firstDy: cur.hasStep ? cur.firstDy : 1
+                    });
+                }
+            }
+        }
+
+        if (bestNode) {
+            return {
+                dx: bestNode.firstDx,
+                dy: bestNode.firstDy
+            };
+        }
+
+        // Если мы уже в самой близкой к игроку клетке у стены — дожимаем вплотную к стене
+        if (Math.abs(this.player.x - guard.x) > 0.35) {
+            return {
+                dx: this.player.x > guard.x ? 1 : -1,
+                dy: 0
+            };
+        }
+        return {
+            dx: 0,
+            dy: 0
+        };
+    }
+
     updateGuards(dt) {
-        const speed = 4.2 * (dt / 1000);
+        const speed = (this.playerSpeed * this.guardSpeedRatio) * (dt / 1000);
 
         for (let i = 0; i < this.guards.length; i++) {
             const g = this.guards[i];
@@ -864,14 +1182,13 @@ class LodeRunnerGame {
             const gr = Math.round(g.y);
             g.isMoving = false;
 
-            // 1. Уменьшаем таймер запрета повторного захвата перекладины
-            if (g.dropTimer > 0) {
+            if (g.dropTimer > 0)
                 g.dropTimer = Math.max(0, g.dropTimer - dt);
-            }
 
+            // 1. Проверка нахождения в прожжённой яме
             let inHole = false;
-            for (let h = 0; h < this.burnedHoles.length; h++) {
-                if (this.burnedHoles[h].c === gc && this.burnedHoles[h].r === gr) {
+            for (const hole of this.burnedHoles) {
+                if (hole.c === gc && hole.r === gr) {
                     inHole = true;
                     break;
                 }
@@ -884,6 +1201,7 @@ class LodeRunnerGame {
                 g.x += (gc - g.x) * Math.min(1, speed * 3);
                 g.y += (gr - g.y) * Math.min(1, speed * 3);
                 g.trappedTimer += dt;
+
                 if (g.trappedTimer >= 2600) {
                     g.trappedTimer = 0;
                     const stepDir = this.player.x >= g.x ? 1 : -1;
@@ -899,100 +1217,62 @@ class LodeRunnerGame {
                 continue;
             }
 
+            // 2. Подбор слитка золота с пола
             if (!g.hasGold && this.grid[gr] && this.grid[gr][gc] === '$') {
                 this.grid[gr][gc] = '.';
                 g.hasGold = true;
             }
 
-            // 2. Падение с учётом g.dropTimer (если охранник спрыгнул с троса — он не зацепится обратно)
-            // Падение охранника (передаём g в ignoreGuard, чтобы он не опирался сам на себя!)
-            if (!this.canStandAt(g.x, g.y, g.dropTimer > 0, g)) {
-                let targetC = gc;
-                const fallRow = Math.floor(g.y) + 1;
-                for (let h = 0; h < this.burnedHoles.length; h++) {
-                    if (this.burnedHoles[h].r === fallRow && Math.abs(g.x - this.burnedHoles[h].c) < 0.5) {
-                        targetC = this.burnedHoles[h].c;
-                        break;
-                    }
-                }
+            // 3. Поиск маршрута до игрока (BFS)
+            const step = this.findGuardNextStep(g);
+            let moveDx = step.dx;
+            let moveDy = step.dy;
 
-                const prevFloor = Math.floor(g.y);
-                g.x += (targetC - g.x) * Math.min(1, speed * 5);
-                g.y += speed * 1.15;
-                const nextFloor = Math.floor(g.y);
-
-                // Проверяем приземление только при переходе в новую строку (nextFloor > prevFloor)
-                if (nextFloor > prevFloor && this.canStandAt(g.x, nextFloor, g.dropTimer > 0, g)) {
-                    g.y = nextFloor;
-                }
-                g.isMoving = true;
-                continue;
-            }
-
-            let moved = false;
-            const curTile = (this.grid[gr] && this.grid[gr][gc]) || '.';
-            const belowTile = (this.grid[gr + 1] && this.grid[gr + 1][gc]) || 'X';
-
-            // 3. Спрыгивание с перекладины '-', если игрок находится этажом ниже
-            if (this.player.y > g.y + 0.2 && curTile === '-' && !this.isSolid(gr + 1, gc) && !this.hasGuardAt(gr + 1, gc, g)) {
-                g.dropTimer = 220;
-                g.y = gr + 0.16;
-                moved = true;
-            } else if (this.player.y < g.y - 0.2 && curTile === 'H' && Math.abs(g.x - gc) < 0.4 && !this.isSolid(gr - 1, gc) && !this.hasGuardAt(gr - 1, gc, g)) {
-                g.y -= speed;
-                g.x += (gc - g.x) * Math.min(1, speed * 3);
-                moved = true;
-            } else if (this.player.y > g.y + 0.2 && (curTile === 'H' || belowTile === 'H') && Math.abs(g.x - gc) < 0.4 && !this.isSolid(gr + 1, gc) && !this.hasGuardAt(gr + 1, gc, g)) {
-                g.y += speed;
-                g.x += (gc - g.x) * Math.min(1, speed * 3);
-                moved = true;
-            }
-
-            if (!moved && Math.abs(this.player.x - g.x) > 0.05) {
-                const dir = this.player.x > g.x ? 1 : -1;
-                const nextX = g.x + dir * speed;
-                const neighborCol = gc + dir;
-                const blocked = (this.isSolid(gr, neighborCol) || this.hasGuardAt(gr, neighborCol, g)) && (
-                    (dir > 0 && nextX + 0.45 > neighborCol - 0.5) ||
-                    (dir < 0 && nextX - 0.45 < neighborCol + 0.5));
-
-                if (!blocked) {
-                    g.x = nextX;
-                    g.y += (gr - g.y) * Math.min(1, speed * 3);
-                    moved = true;
-                } else {
-                    const stopX = gc + dir * 0.04;
-                    if (Math.abs(stopX - g.x) > 0.005) {
-                        g.x = stopX;
-                        moved = true;
-                    }
+            if (moveDy !== 0 && Math.abs(g.x - gc) > 0.25) {
+                moveDx = gc > g.x ? 1 : -1;
+                moveDy = 0;
+            } else if (moveDx !== 0) {
+                const curTile = (this.grid[gr] && this.grid[gr][gc]) || '.';
+                const sideTile = (this.grid[gr] && this.grid[gr][gc + moveDx]) || '.';
+                if (curTile === 'H' && sideTile === '-' && Math.abs(g.y - gr) > 0.08) {
+                    moveDy = gr > g.y ? 1 : -1;
+                    moveDx = 0;
                 }
             }
 
-            g.isMoving = moved;
+            this.moveCharacter(g, moveDx, moveDy, speed, {
+                ignoreGuard: g,
+                blockByGuards: true,
+                dropDuration: 220
+            });
         }
     }
 
     checkGuardCollision() {
-        for (let i = 0; i < this.guards.length; i++) {
-            const g = this.guards[i];
-            if (Math.abs(g.x - this.player.x) < 0.55 && Math.abs(g.y - this.player.y) < 0.55) {
+        for (const g of this.guards) {
+            if (0.72 > Math.abs(g.x - this.player.x) && 0.72 > Math.abs(g.y - this.player.y)) {
                 const gc = Math.round(g.x);
-                const gr = Math.round(g.y);
-                let inHole = false;
-                for (let h = 0; h < this.burnedHoles.length; h++) {
-                    if (this.burnedHoles[h].c === gc && this.burnedHoles[h].r === gr) {
-                        inHole = true;
+                let isFallingOrTrappedInHole = false;
+
+                for (const hole of this.burnedHoles) {
+                    if (
+                        !(hole.digTimer > 0) &&
+                        hole.c === gc &&
+                        g.y > hole.r - 0.85 &&
+                        !(g.y > hole.r + 0.3)) {
+                        isFallingOrTrappedInHole = true;
                         break;
                     }
                 }
-                if (!inHole) {
+
+                if (!isFallingOrTrappedInHole) {
                     this.loseLife();
                     return;
                 }
             }
         }
     }
+
     loseLife() {
         if (typeof Sound !== 'undefined')
             Sound.play('boom');
@@ -1094,8 +1374,9 @@ class LodeRunnerGame {
             ctx.fillRect(cx + dir * s * 0.06, y + s * 0.31, 2, 2);
             return;
         }
+        const isDigging = pose === 'dig';
         const isFalling = pose === 'fall';
-        const step = isFalling ? s * 0.1 : phase * (s * 0.15);
+        const step = isFalling ? s * 0.1 : (isDigging ? s * 0.06 : phase * (s * 0.15));
         ctx.strokeStyle = '#1d4ed8';
         ctx.lineWidth = Math.max(2, s * 0.11);
         ctx.lineCap = 'round';
@@ -1107,6 +1388,7 @@ class LodeRunnerGame {
         ctx.stroke();
         ctx.fillStyle = '#f8fafc';
         ctx.fillRect(cx - s * 0.15, y + s * 0.4, s * 0.3, s * 0.28);
+        // Руки: при падении — вверх, при копании — вытянуты с бластером, при беге — машут в противофазе ногам, стоя — опущены вниз
         ctx.strokeStyle = '#fdba74';
         ctx.lineWidth = Math.max(2, s * 0.09);
         ctx.beginPath();
@@ -1115,10 +1397,33 @@ class LodeRunnerGame {
             ctx.lineTo(cx - s * 0.24, y + s * 0.26);
             ctx.moveTo(cx + s * 0.14, y + s * 0.46);
             ctx.lineTo(cx + s * 0.24, y + s * 0.26);
+        } else if (isDigging) {
+            ctx.moveTo(cx, y + s * 0.46);
+            ctx.lineTo(cx + dir * s * 0.26, y + s * 0.62);
+        } else if (isMoving) {
+            // При ходьбе/беге обе руки размахивают в противофазе ногам
+            const armSwing = phase * (s * 0.2);
+            // Дальняя рука (рисуется первой, за корпусом или сбоку)
+            ctx.moveTo(cx - dir * s * 0.06, y + s * 0.45);
+            ctx.lineTo(cx - dir * s * 0.06 + armSwing, y + s * 0.64);
+            // Ближняя рука
+            ctx.moveTo(cx + dir * s * 0.04, y + s * 0.45);
+            ctx.lineTo(cx + dir * s * 0.04 - armSwing, y + s * 0.64);
         } else {
-            ctx.moveTo(cx, y + s * 0.45);
-            ctx.lineTo(cx + dir * s * 0.22 + step * 0.6, y + s * 0.6);
+            // В спокойной стойке руки свободно опущены вдоль туловища
+            ctx.moveTo(cx - s * 0.16, y + s * 0.44);
+            ctx.lineTo(cx - s * 0.17, y + s * 0.66);
+            ctx.moveTo(cx + s * 0.16, y + s * 0.44);
+            ctx.lineTo(cx + s * 0.17, y + s * 0.66);
         }
+        ctx.stroke();
+
+        // Бластер в руке во время копания
+        if (isDigging) {
+            ctx.fillStyle = '#334155';
+            ctx.fillRect(cx + dir * s * 0.22 - 2, y + s * 0.59, 5, 4);
+        }
+
         ctx.stroke();
         ctx.fillStyle = '#fdba74';
         ctx.beginPath();
@@ -1671,7 +1976,11 @@ class LodeRunnerGame {
         // Игрок
         const px = this.offsetX + this.player.x * this.cellSize;
         const py = this.offsetY + this.player.y * this.cellSize;
-        const pPose = this.getEntityPose(this.player.x, this.player.y, this.player.dropTimer > 0);
+        const pPose = this.player.diggingTimer > 0
+             ? 'dig'
+             : this.getEntityPose(this.player.x, this.player.y, this.player.dropTimer > 0);
+        this.drawPlayer(px, py, this.cellSize, this.player.dir || 1, this.player.isMoving, pPose);
+
         this.drawPlayer(px, py, this.cellSize, this.player.dir || 1, this.player.isMoving, pPose);
         this.drawParticles();
 
