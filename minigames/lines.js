@@ -351,6 +351,7 @@ class ColorLinesGame_online {
             this.turn = 'opponent';
             this.selected = null;
             this.movingAnim = null;
+            this.pendingSpawn = null;
             this.spawnAnims = [];
             this.popAnims = [];
             this.isGameOver = false;
@@ -360,25 +361,27 @@ class ColorLinesGame_online {
                 this.startBallMove(data.fromR, data.fromC, path, data.color, 'opponent', true);
             }
         } else if (data.type === 'SPAWN') {
-            for (let i = 0; i < data.spawns.length; i++) {
-                const s = data.spawns[i];
-                this.grid[s.r][s.c] = s.color;
-                if (this.animationsEnabled) {
-                    this.spawnAnims.push({
-                        r: s.r,
-                        c: s.c,
-                        progress: 0
-                    });
-                }
-            }
-            this.nextColors = data.nextColors;
-            this.checkAndClearLines(data.owner);
-            if (this.getEmptyCells().length === 0) {
-                this.finishMatch();
+            // Если шар ещё катится по экрану Гостя — ждём завершения его анимации
+            if (this.movingAnim) {
+                this.pendingSpawn = data;
             } else {
-                this.turn = (data.owner === 'player') ? 'opponent' : 'player';
+                this.applyRemoteSpawn(data);
+            }
+        } else if (data.type === 'GAME_OVER') {
+            // Если у Гостя ещё идёт анимация последнего хода или спавна — дожидаемся её
+            if (this.movingAnim) {
+                this.pendingGameOver = data;
+            } else {
+                this.applyRemoteGameOver(data);
             }
         }
+    }
+
+    applyRemoteGameOver(data) {
+        // Синхронизируем финальные очки (для Гостя его очки — это guestScore, очки Хоста — hostScore)
+        this.score = data.guestScore;
+        this.aiScore = data.hostScore;
+        this.finishMatch();
     }
 
     updateLayout() {
@@ -410,6 +413,8 @@ class ColorLinesGame_online {
         this.aiThinkTimer = 0;
         this.selected = null;
         this.movingAnim = null;
+        this.pendingSpawn = null;
+		this.pendingGameOver = null;
         this.spawnAnims = [];
         this.popAnims = [];
         this.blockedCell = null;
@@ -511,6 +516,15 @@ class ColorLinesGame_online {
         } else if (this.isP2P && this.score > this.aiScore) {
             this.p2pWins++;
             localStorage.setItem('linesP2pWins', String(this.p2pWins));
+        }
+
+        // Хост отправляет Гостю команду завершения матча с точным счётом
+        if (this.isP2P && this.isHost && this.p2pConnected) {
+            this.p2p.send({
+                type: 'GAME_OVER',
+                hostScore: this.score,
+                guestScore: this.aiScore
+            });
         }
 
         if (typeof Sound !== 'undefined') {
@@ -676,15 +690,48 @@ class ColorLinesGame_online {
         };
     }
 
+    applyRemoteSpawn(data) {
+        for (let i = 0; i < data.spawns.length; i++) {
+            const s = data.spawns[i];
+            this.grid[s.r][s.c] = s.color;
+            if (this.animationsEnabled) {
+                this.spawnAnims.push({
+                    r: s.r,
+                    c: s.c,
+                    progress: 0
+                });
+            }
+        }
+        this.nextColors = data.nextColors;
+        this.checkAndClearLines(data.owner);
+        if (this.getEmptyCells().length === 0) {
+            this.finishMatch();
+        } else {
+            this.turn = (data.owner === 'player') ? 'opponent' : 'player';
+        }
+    }
+
     completeBallMove(dest, color, owner) {
         this.grid[dest.r][dest.c] = color;
         this.movingAnim = null;
+
         const cleared = this.checkAndClearLines(owner);
         if (!cleared) {
+            if (this.isP2P && !this.isHost) {
+                // Гость применяет отложенный спавн сразу после приземления шара
+                if (this.pendingSpawn) {
+                    const spawnData = this.pendingSpawn;
+                    this.pendingSpawn = null;
+                    this.applyRemoteSpawn(spawnData);
+                }
+                return;
+            }
+
             this.spawnBalls(this.nextColors, true, owner);
             if (!this.isP2P) {
                 this.nextColors = this.generateNextColors();
             }
+
             if ((this.vsAI || this.isP2P) && !this.isGameOver) {
                 if (owner === 'player') {
                     this.turn = this.vsAI ? 'ai' : 'opponent';
@@ -697,6 +744,15 @@ class ColorLinesGame_online {
             }
         } else if (this.vsAI && owner === 'ai' && !this.isGameOver) {
             this.aiThinkTimer = this.animationsEnabled ? 480 : 200;
+        } else if (this.isP2P && !this.isHost) {
+            // Если Гость или Хост собрал линию (спавна не было) — передаём ход
+            this.turn = (owner === 'player') ? 'opponent' : 'player';
+        }
+
+        if (this.isP2P && !this.isHost && this.pendingGameOver) {
+            const goData = this.pendingGameOver;
+            this.pendingGameOver = null;
+            this.applyRemoteGameOver(goData);
         }
     }
 
