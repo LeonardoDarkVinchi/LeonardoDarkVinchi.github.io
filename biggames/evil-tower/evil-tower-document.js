@@ -1,0 +1,5 @@
+// Evil Tower — original source fragments.
+window.EvilTowerSource.defineText("document-head", "<!DOCTYPE html>\n<html lang=\"ru\">\n<head>\n  <meta charset=\"UTF-8\" />\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover\" />\n  <title>Evil Tower: Age of Ascension (v4.0)</title>\n  <style>");
+window.EvilTowerSource.defineText("document-body", "  </style>\n</head>\n<body>\n  <canvas id=\"gameCanvas\"></canvas>\n  <div id=\"uiLayer\"></div>\n  <div id=\"toastContainer\"></div>\n  <div id=\"modalOverlay\">\n    <div class=\"modal-box\">\n      <div class=\"modal-header\">\n        <h3 id=\"modalTitle\">Окно</h3>\n        <button class=\"btn btn-sm\" id=\"modalCloseBtn\">✕ Закрыть</button>\n      </div>\n      <div id=\"modalBody\"></div>\n    </div>\n  </div>\n  <div id=\"bootErrorBanner\"></div>\n\n  <script>");
+window.EvilTowerSource.defineText("document-end", "  </script>\n\n  <script>");
+window.EvilTowerSource.defineText("document-tail", "</script>\n</body>\n</html>");

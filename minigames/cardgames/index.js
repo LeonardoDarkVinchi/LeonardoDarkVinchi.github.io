@@ -1,9 +1,9 @@
 (function () {
     const scripts = [
-        './cardgames/card-engine.js',
-        './cardgames/solitaire.js',
-        './cardgames/freecell.js',
-        './cardgames/spider.js'
+        './minigames/cardgames/card-engine.js',
+        './minigames/cardgames/solitaire.js',
+        './minigames/cardgames/freecell.js',
+        './minigames/cardgames/spider.js'
     ];
 
     function loadNext(index) {

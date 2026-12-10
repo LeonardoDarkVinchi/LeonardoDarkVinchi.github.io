@@ -1,0 +1,13 @@
+__mods["src/competition/DialogueChoices.js"]=(()=>{
+const {cast}=__mods["data/characters.js"];
+const {change,trust}=__mods["src/characters/CharacterSystem.js"];
+const {reputationChange}=__mods["src/competition/Reputation.js"];
+const {reconcile,mediateTeam}=__mods["src/competition/TensionSystem.js"];
+const {log}=__mods["src/core/GameState.js"];
+function dialogueChoice(s){const m=s.match,r=m?.result;if(s.scene!=='match'||m.phase!=='result'||!r||r.dialogueChoice)return null;const incident=r.incidents?.find(x=>x.kind==='conflict'&&x.side==='player');if(incident)return {kind:'conflict',actor:incident.actor,target:incident.target,text:`${cast[incident.actor].name} спорит с товарищем ${cast[incident.target].name}. Как ответить?`,options:[['mediate','Примирить друзей (−6 стресс обоим, +3 доверие)'],['listen','Выслушать обоих (−4 стресс обоим, +2 репутация)'],['move','Закончить разговор (без изменений)']]};const attack=r.social?.find(x=>x.side==='enemy'&&x.action==='provoke');if(attack&&!s.people[attack.actor].disqualified&&!s.people[attack.target].disqualified)return {kind:'rival',actor:attack.target,target:attack.actor,text:`${cast[attack.actor].name} провоцирует ${cast[attack.target].name}. Как отреагировать после раунда?`,options:[['calm','Ответить сдержанно (−4 стресс, +2 репутация ведущего)'],...((r.incidents?.length||0)<4?[['peace','Предложить перемирие (−25 неприязнь)']]:[]),['move','Не продолжать спор (без изменений)']]};return null;}
+function resolveDialogue(s,id){const d=dialogueChoice(s);if(!d||!d.options.some(o=>o[0]===id))return false;const a=s.people[d.actor],b=s.people[d.target];let text='Разговор закончен. Возвращаемся к соревнованию.';if(id==='mediate'){change(a,{stress:-6});change(b,{stress:-6});trust(s,d.actor,d.target,3);mediateTeam(s,'player',d.actor);text='Давайте не искать виноватых. Мы одна команда.';}if(id==='listen'){change(a,{stress:-4});change(b,{stress:-4});reputationChange(s,{host:2});text='Выслушаем друг друга и вернёмся к делу.';}if(id==='calm'){change(a,{stress:-4});reputationChange(s,{host:2});text='Слова оставим в эфире. Ответим результатом.';}if(id==='peace'){// Reconcile records an incident; avoid exceeding the per-round incident cap.
+ if((s.match.result.incidents?.length||0)<4){reconcile(s,'player',d.actor,d.target);const last=s.match.log.at(-1);if(last)last.incidents=s.match.result.incidents;}else return false;text='Давайте без личного. Согласны?';}
+ s.match.result.dialogueChoice=id;s.match.result.notes.push(`${cast[d.actor].name}: ${text}`);log(s,cast[d.actor].name,text);return true;}
+
+return {dialogueChoice,resolveDialogue};
+})();
