@@ -1,0 +1,3 @@
+393 852 PASS 98 options, 3-star module, mythic, seal tap, button, F, modal, pause, report
+1366 768 PASS 98 options, 3-star module, mythic, seal tap, button, F, modal, pause, report
+667 375 PASS 98 options, 3-star module, mythic, seal tap, button, F, modal, pause, report

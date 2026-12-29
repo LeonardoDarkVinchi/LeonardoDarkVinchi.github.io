@@ -1,0 +1,81 @@
+save ok 9
+fixed step ok 6
+sandbox ok None
+base modules ok 98
+recipes ok [45, 9]
+daily rank ok None
+biomes ok 10
+focus ok None
+organic runs ok [['standard', 38, 423, True], ['daily', 39, 443, True], ['endless', 38, 423, True], ['lone_spire', 25, 204, True], ['unstable_alchemy', 25, 204, True], ['glass_citadel', 20, 151, True], ['eternal_vortex', 25, 225, True], ['inquisition_siege', 24, 214, True], ['twilight_ascension', 8, 27, True]]
+victory/save ok [50, 690, 5]
+caravan bounty ok None
+bonuses and cache ok None
+beacon ok None
+capacity ok None
+storage unavailable ok None
+mastery/thunder_ballista ok None
+mastery/napalm_destroyer ok None
+mastery/frost_mortar ok None
+mastery/cryo_artillery ok None
+mastery/iron_porcupine ok None
+mastery/living_heart ok None
+mastery/singularity_cannon ok None
+mastery/eternal_gatling ok None
+mastery/thunder_reactor ok None
+mastery/gates_of_dead ok None
+mastery/solar_spear ok None
+mastery/time_rift ok None
+mastery/mirror_bastion ok None
+mastery/sky_arsenal ok None
+mastery/abyss_heart ok None
+mastery/farsight_ballista ok None
+mastery/ice_fan ok None
+mastery/thunder_salvo ok None
+mastery/astral_hydra ok None
+mastery/void_barrage ok None
+mastery/phantom_reaper ok None
+mastery/titan_breaker ok None
+mastery/alchemical_flame ok None
+mastery/fortress_ring ok None
+mastery/seal_of_silence ok None
+mastery/citadel_guardian ok None
+mastery/aegis_sphere ok None
+mastery/blood_vortex ok None
+mastery/watch_treasury ok None
+mastery/crimson_legion ok None
+mastery/beacon_light ok None
+mastery/permafrost ok None
+mastery/immortal_phoenix ok None
+mastery/plasma_maelstrom ok None
+mastery/time_glacier ok None
+mastery/void_monolith ok None
+mastery/storm_bastion ok None
+mastery/arcane_nexus ok None
+mastery/storm_crossbow ok None
+mastery/hellfire_gatling ok None
+mastery/dragons_breath ok None
+mastery/arc_sawblade ok None
+mastery/sunfire_avatar ok None
+mastery/vampire_fang ok None
+mastery/chronos_swarm ok None
+all mastery cases registered ok 45
+50 bosses / seal interruption / expiry ok 50
+five unresolved skills ok 5
+actual damage excludes overkill ok None
+retaliation snapshot ok None
+tier 2/4/6 elemental effects and removal ok None
+long battle 3x / cleanup / deterministic across frame rates ok [466, 24]
+fractional loot / spending / boss rewards ok [25, 12, 30]
+resume / all modes & scenarios / continuous vs restored ok {'checkpoints': 241, 'maxSize': 36740}
+resume / 50 live siege casts / focus / auto speed ok 50
+resume / spent meal, potion, active draft, multiple levels and duplicate modules ok None
+resume / in-flight projectiles, auras, traps, 3-star effects ok {'glacier': 56, 'guided': 111, 'hits': 12}
+reserve / full and fractional barn / trade, reload, expansion ok None
+ranged reflection / no distant thorns / missing shooter ok None
+import / invalid checkpoints refused before replace ok None
+two tabs / stale auto-save blocked / explicit import ok None
+familiar / critical repair priority, full stocks, real gains and glass shield ok None
+lethal blow / void healing cannot revive a fallen tower ok None
+traps / damage report and reuse between pulses ok None
+resume / all module definitions under fire ok {'modules': 98, 'rounds': 84}
+resume / full assisted campaign, save every wave and one payout ok {'wave': 50, 'bosses': 5, 'kills': 694}

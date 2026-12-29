@@ -1,0 +1,3 @@
+[317, 43, 28, 1, {'mech_1': True}, ['wave_20'], None]
+evil_tower_ascension_v42 legacy read + separate slot PASS
+touch control + audio + importing original profile PASS

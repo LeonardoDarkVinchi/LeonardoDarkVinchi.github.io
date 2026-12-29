@@ -1,0 +1,4 @@
+393 852 PASS pause, boss, sandbox, draft, reload, cash out, JSON, defeat
+1366 768 PASS pause, boss, sandbox, draft, reload, cash out, JSON, defeat
+667 375 PASS pause, boss, sandbox, draft, reload, cash out, JSON, defeat
+320 568 PASS pause, boss, sandbox, draft, reload, cash out, JSON, defeat

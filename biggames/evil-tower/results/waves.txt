@@ -1,0 +1,4 @@
+Chromium 131.0.6778.0
+EvilTower_4.2.html 20000 queues / milliseconds [85.4, 86.9, 99.6, 85.6, 81.1, 76.5, 73.6, 74.7, 72.4] median 81.1
+EvilTower_4.3.html 20000 queues / milliseconds [21.4, 17.2, 14.5, 17.4, 14.7, 14.6, 15, 17.1, 22.9] median 17.1
+2000 seeded wave compositions, biomes 1-10, normal and siege pools: match
